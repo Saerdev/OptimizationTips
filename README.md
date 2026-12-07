@@ -23,6 +23,16 @@ dotnet publish src/OptimizationTips.Web -c Release -o publish
 
 and serve `publish/wwwroot`. The app needs SPA fallback routing (unknown paths → `index.html`).
 
+### GitHub Pages
+
+`.github/workflows/deploy-pages.yml` runs the lesson tests, publishes, and deploys on every push to `main`. It also runs from the Actions tab via "Run workflow". It also:
+
+- rewrites `<base href>` to `/<repo>/`, or to `/` for a `<user>.github.io` repo
+- copies `index.html` to `404.html` so deep links work
+- adds `.nojekyll`
+
+One-time setup: in the repo, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+
 ## Verifying the lessons
 
 ```powershell

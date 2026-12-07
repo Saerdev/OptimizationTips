@@ -1,0 +1,65 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Every lesson must still compile, agree with its original, and hit its speedups.
+      - name: Test lessons
+        run: dotnet test -c Release
+
+      - name: Publish
+        run: dotnet publish src/OptimizationTips.Web -c Release -o publish
+
+      - name: Prepare for GitHub Pages
+        working-directory: publish/wwwroot
+        run: |
+          # A project site lives at https://<owner>.github.io/<repo>/, a user site at the root.
+          repo="${GITHUB_REPOSITORY#*/}"
+          if [[ "$repo" == *.github.io ]]; then base="/"; else base="/$repo/"; fi
+          sed -i "s|<base href=\"/\" />|<base href=\"$base\" />|" index.html
+          grep -q "<base href=\"$base\" />" index.html
+
+          # The precompressed copies still have the old base href, and Pages doesn't serve them.
+          rm -f index.html.br index.html.gz
+
+          # Deep links like /lessons/x have no file: serve the app for them, and let its router decide.
+          cp index.html 404.html
+
+          # Jekyll would drop _framework/ because it starts with an underscore.
+          touch .nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
