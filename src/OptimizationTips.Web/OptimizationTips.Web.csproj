@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+
+    <!-- Lesson results are compared as strings across machines; culture data would only add size. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- User code compiled in the browser can call any BCL API, so the framework must not be trimmed. -->
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OptimizationTips.Runtime\OptimizationTips.Runtime.csproj" />
+  </ItemGroup>
+
+  <!-- Roslyn and the reference assemblies are ~10 MB: download them only when someone runs C#. -->
+  <ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Basic.Reference.Assemblies.Net100.wasm" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,19 @@
+{
+  "id": "regex-log-parsing",
+  "title": "Parsing log lines with a new Regex every time",
+  "summary": "Constructing a Regex per line and parsing every timestamp burns time on lines you'll throw away. Reuse, reject early, and compare text instead of parsing it.",
+  "category": "Strings",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [3000, 12000, 40000],
+      "defaultSize": 12000,
+      "sizeLabel": "log lines",
+      "levels": [
+        { "title": "new Regex and DateTimeOffset.Parse for every line", "file": "level1", "complexity": "O(n), slow constant" },
+        { "title": "One static Regex, check the level first", "file": "level2", "complexity": "O(n)" },
+        { "title": "No regex: spans, ordinal timestamps, alternate lookup", "file": "level3", "complexity": "O(n), no allocations" }
+      ]
+    }
+  }
+}

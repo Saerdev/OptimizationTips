@@ -1,0 +1,19 @@
+﻿{
+  "id": "linq-reenumeration",
+  "title": "Re-running a LINQ query by accident",
+  "summary": "A LINQ query is a recipe, not a result. Call Count() and ElementAt() on it in a loop and you re-run the whole thing on every iteration.",
+  "category": "LINQ",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 4000, 8000],
+      "defaultSize": 4000,
+      "sizeLabel": "support tickets",
+      "levels": [
+        { "title": "Count() and ElementAt(i) on a deferred query", "file": "level1", "complexity": "O(n²)" },
+        { "title": "ToList() in the wrong place: filter cached, sort still deferred", "file": "level2", "complexity": "O(n²)" },
+        { "title": "Run the query once with ToList()", "file": "level3", "complexity": "O(n log n)" }
+      ]
+    }
+  }
+}

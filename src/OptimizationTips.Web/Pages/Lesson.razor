@@ -1,0 +1,379 @@
+@page "/lessons/{Id}"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject LessonService Lessons
+@inject CodeRunner Runner
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>@(manifest?.Title ?? "Lesson") · Hot Path</PageTitle>
+
+@if (notFound)
+{
+    <div class="page narrow">
+        <h1>Lesson not found</h1>
+        <p>There's no lesson called “@Id”. <a href="">Back to all lessons</a>.</p>
+    </div>
+}
+else if (manifest is null || variant is null)
+{
+    <div class="page narrow"><p class="muted">Loading lesson…</p></div>
+}
+else
+{
+    <div class="lesson-page">
+        <header class="lesson-header">
+            <nav class="crumbs"><a href="">Lessons</a> <span aria-hidden="true">/</span> @manifest.Category</nav>
+            <div class="lesson-heading">
+                <div>
+                    <h1>@manifest.Title</h1>
+                    <p class="lesson-summary">@manifest.Summary</p>
+                </div>
+                <div class="segmented" role="group" aria-label="Language">
+                    @foreach (var lang in manifest.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
+                    {
+                        <button class="@(lang == language ? "active" : "")" aria-pressed="@(lang == language)"
+                                disabled="@busy" @onclick="() => SwitchLanguageAsync(lang)">@Languages.DisplayName(lang)</button>
+                    }
+                </div>
+            </div>
+
+            <ol class="steps">
+                @for (var i = 0; i < variant.Levels.Count; i++)
+                {
+                    var n = i + 1;
+                    var item = variant.Levels[i];
+                    <li>
+                        <button class="step @(n == level ? "active" : "") @(n < level ? "done" : "")" disabled="@busy"
+                                @onclick="() => GoToLevelAsync(n)" aria-current="@(n == level ? "step" : null)">
+                            <span class="step-num">@n</span>
+                            <span class="step-text">
+                                <span class="step-kicker">@(n == 1 ? "Original" : $"Level {n}")@if (State.Edits.ContainsKey(EditKey(n))) { <em> · edited</em> }</span>
+                                <span class="step-title">@item.Title</span>
+                            </span>
+                            <span class="complexity">@item.Complexity</span>
+                        </button>
+                    </li>
+                }
+            </ol>
+        </header>
+
+        <div class="lesson-grid">
+            <article class="lesson-prose">
+                @if (level == 1)
+                {
+                    <MarkdownView Markdown="@intro" Class="intro" />
+                }
+                else
+                {
+                    <details class="intro-collapsed">
+                        <summary>The ticket</summary>
+                        <MarkdownView Markdown="@intro" />
+                    </details>
+                }
+
+                <section class="explainer">
+                    <div class="explainer-head">
+                        <span class="eyebrow">@(level == 1 ? "Original" : $"Level {level} of {variant.Levels.Count}")</span>
+                        <span class="complexity">@CurrentLevel.Complexity</span>
+                    </div>
+                    <h2>@CurrentLevel.Title</h2>
+                    <MarkdownView Markdown="@levelMarkdown" />
+                </section>
+
+                <nav class="pager">
+                    @if (level > 1)
+                    {
+                        <button class="btn" disabled="@busy" @onclick="() => GoToLevelAsync(level - 1)">← Level @(level - 1)</button>
+                    }
+                    <span></span>
+                    @if (level < variant.Levels.Count)
+                    {
+                        <button class="btn btn-primary" disabled="@busy" @onclick="() => GoToLevelAsync(level + 1)">Next: level @(level + 1) →</button>
+                    }
+                </nav>
+
+                @if (level == variant.Levels.Count)
+                {
+                    <MarkdownView Markdown="@takeaways" Class="takeaways" />
+                    @if (nextLesson is not null)
+                    {
+                        <a class="next-lesson" href="lessons/@nextLesson.Id">
+                            <span class="eyebrow">Next lesson</span>
+                            <strong>@nextLesson.Title</strong>
+                            <span>@nextLesson.Summary</span>
+                        </a>
+                    }
+                }
+            </article>
+
+            <section class="workbench" aria-label="Code workbench">
+                <div class="wb-card">
+                    <div class="wb-tabs" role="tablist">
+                        <button role="tab" aria-selected="@(tab == Tab.Code)" class="@(tab == Tab.Code ? "active" : "")" @onclick="() => SetTab(Tab.Code)">
+                            @SolutionFileName@if (State.Edits.ContainsKey(EditKey(level))) { <span class="dot" title="Edited"></span> }
+                        </button>
+                        <button role="tab" aria-selected="@(tab == Tab.Harness)" class="@(tab == Tab.Harness ? "active" : "")" @onclick="() => SetTab(Tab.Harness)">@HarnessFileName <span class="muted">(read-only)</span></button>
+                        @if (level > 1)
+                        {
+                            <button role="tab" aria-selected="@(tab == Tab.Diff)" class="@(tab == Tab.Diff ? "active" : "")" @onclick="() => SetTab(Tab.Diff)">Changes from level @(level - 1)</button>
+                        }
+                    </div>
+
+                    <div class="wb-pane" hidden="@(tab != Tab.Code)">
+                        <CodeEditor @ref="editor" Value="@initialCode" Language="@language" Height="var(--editor-height)" OnRun="RunAsync" OnEdit="MarkEdited" />
+                    </div>
+                    <div class="wb-pane" hidden="@(tab != Tab.Harness)">
+                        <CodeEditor @ref="harnessEditor" Value="@harness" Language="@language" ReadOnly="true" Height="var(--editor-height)" />
+                    </div>
+                    @if (tab == Tab.Diff && level > 1)
+                    {
+                        <div class="wb-pane wb-diff">
+                            <DiffView Before="@previousCode" After="@originalCode" Language="@language" />
+                        </div>
+                    }
+
+                    <div class="wb-toolbar">
+                        <button class="btn btn-primary" disabled="@busy" @onclick="RunAsync" title="Ctrl+Enter">▶ Run</button>
+                        <button class="btn" disabled="@busy" @onclick="BenchmarkAllAsync">Benchmark all levels</button>
+                        @if (busy)
+                        {
+                            <button class="btn btn-ghost" @onclick="StopAsync">■ Stop</button>
+                        }
+                        <span class="spacer"></span>
+                        <label class="size-picker">
+                            <span>n =</span>
+                            <select value="@size" disabled="@busy" @onchange="OnSizeChanged" aria-label="Input size">
+                                @foreach (var s in variant.Sizes)
+                                {
+                                    <option value="@s">@Format.Number(s) @(s == variant.DefaultSize ? "(default)" : "")</option>
+                                }
+                            </select>
+                            <span class="muted size-label">@variant.SizeLabel</span>
+                        </label>
+                        <button class="btn btn-ghost" disabled="@(busy || !State.Edits.ContainsKey(EditKey(level)))" @onclick="ResetAsync" title="Restore this level's original code">Reset</button>
+                    </div>
+
+                    <OutputPanel Outcome="@CurrentRun" Status="@(benchRunning is null ? status : null)" />
+                </div>
+
+                @if (benchResults.Count > 0 || benchRunning is not null)
+                {
+                    <div class="wb-card bench-card">
+                        <div class="bench-head">
+                            <h3>Every level, same input</h3>
+                            <span class="muted">n = @Format.Number(benchSize) · @Languages.DisplayName(language)@(language == Languages.CSharp ? " on the .NET WebAssembly runtime" : "")</span>
+                        </div>
+                        @if (benchRunning is not null && status is not null)
+                        {
+                            <div class="output-status"><span class="spinner" aria-hidden="true"></span>@status</div>
+                        }
+                        <BenchmarkChart Titles="@variant.Levels.Select(l => l.Title).ToList()" Results="@benchResults" Current="@level" Running="@benchRunning" />
+                        <p class="fineprint">Bars show the median time per call. Your browser, CPU and other open tabs affect the numbers; the <em>ratios</em> are what matter. <a href="about#measuring">How we measure</a></p>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    enum Tab { Code, Harness, Diff }
+
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "lang")] public string? LangQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "level")] public int? LevelQuery { get; set; }
+
+    CodeEditor? editor;
+    CodeEditor? harnessEditor;
+    LessonManifest? manifest;
+    LessonVariant? variant;
+    LessonManifest? nextLesson;
+    bool notFound;
+
+    string language = Languages.CSharp;
+    int level = 1;
+    int size;
+    Tab tab = Tab.Code;
+
+    string? intro, takeaways, levelMarkdown;
+    string harness = "", originalCode = "", previousCode = "", initialCode = "";
+
+    readonly Dictionary<string, RunOutcome> runs = [];
+    List<LevelResult> benchResults = [];
+    int benchSize;
+    int? benchRunning;
+    string? status;
+    bool busy;
+    string? loadedKey;
+
+    LessonLevel CurrentLevel => variant!.Levels[level - 1];
+    string SolutionFileName => language == Languages.CSharp ? "Solution.cs" : "solution.js";
+    string HarnessFileName => language == Languages.CSharp ? "Harness.cs" : "harness.js";
+    string EditKey(int n) => $"{Id}/{language}/{n}";
+    RunOutcome? CurrentRun => runs.GetValueOrDefault($"{EditKey(level)}/{size}");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (manifest?.Id != Id)
+        {
+            manifest = await Lessons.GetAsync(Id);
+            notFound = manifest is null;
+            if (manifest is null) return;
+            var all = await Lessons.GetAllAsync();
+            var index = all.ToList().FindIndex(l => l.Id == Id);
+            nextLesson = index >= 0 && index + 1 < all.Count ? all[index + 1] : null;
+            intro = await Lessons.GetTextAsync(Id, "intro.md");
+            takeaways = await Lessons.GetTextAsync(Id, "takeaways.md");
+            runs.Clear();
+            benchResults = [];
+        }
+
+        var requested = LangQuery ?? State.PreferredLanguage;
+        var newLanguage = manifest.Variants.ContainsKey(requested) ? requested : Languages.CSharp;
+        if (newLanguage != language)
+        {
+            language = newLanguage;
+            benchResults = [];
+        }
+        variant = manifest.Variants[language];
+        level = Math.Clamp(LevelQuery ?? 1, 1, variant.Levels.Count);
+        if (size == 0 || !variant.Sizes.Contains(size)) size = variant.DefaultSize;
+
+        var key = $"{Id}/{language}/{level}";
+        if (key == loadedKey) return;
+        loadedKey = key;
+
+        harness = await Lessons.GetHarnessAsync(Id, language);
+        originalCode = await Lessons.GetCodeAsync(Id, language, CurrentLevel.File);
+        previousCode = level > 1 ? await Lessons.GetCodeAsync(Id, language, variant.Levels[level - 2].File) : "";
+        levelMarkdown = await Lessons.GetTextAsync(Id, $"{language}/{CurrentLevel.File}.md");
+        initialCode = State.Edits.GetValueOrDefault(EditKey(level)) ?? originalCode;
+        if (tab == Tab.Diff && level == 1) tab = Tab.Code;
+
+        if (editor is not null) await editor.SetValueAsync(initialCode, language);
+        if (harnessEditor is not null) await harnessEditor.SetValueAsync(harness, language);
+        if (CurrentRun is { } previous && editor is not null) await editor.SetErrorLinesAsync(previous.ErrorLines);
+    }
+
+    async Task SaveEditAsync()
+    {
+        if (editor is null || variant is null) return;
+        var code = await editor.GetValueAsync();
+        if (code == originalCode) State.Edits.Remove(EditKey(level));
+        else State.Edits[EditKey(level)] = code;
+    }
+
+    void MarkEdited()
+    {
+        // Re-render only the first time, to show the "edited" marker; not on every keystroke.
+        if (State.Edits.ContainsKey(EditKey(level))) return;
+        State.Edits[EditKey(level)] = "";
+        StateHasChanged();
+    }
+
+    async Task GoToLevelAsync(int n)
+    {
+        await SaveEditAsync();
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["level"] = n == 1 ? null : n, ["lang"] = LangQuery }));
+    }
+
+    async Task SwitchLanguageAsync(string lang)
+    {
+        await SaveEditAsync();
+        State.PreferredLanguage = lang;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["lang"] = lang == Languages.CSharp ? null : lang,
+            ["level"] = LevelQuery,
+        }));
+    }
+
+    void SetTab(Tab t) => tab = t;
+
+    void OnSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var s)) size = s;
+    }
+
+    async Task ResetAsync()
+    {
+        State.Edits.Remove(EditKey(level));
+        runs.Remove($"{EditKey(level)}/{size}");
+        if (editor is not null)
+        {
+            await editor.SetValueAsync(originalCode, language);
+            await editor.SetErrorLinesAsync([]);
+        }
+    }
+
+    void SetStatus(string message)
+    {
+        status = message;
+        StateHasChanged();
+    }
+
+    async Task<string> CodeForLevelAsync(int n) =>
+        n == level && editor is not null
+            ? await editor.GetValueAsync()
+            : State.Edits.GetValueOrDefault(EditKey(n)) is { Length: > 0 } edited
+                ? edited
+                : await Lessons.GetCodeAsync(Id, language, variant!.Levels[n - 1].File);
+
+    async Task RunAsync()
+    {
+        if (busy || variant is null) return;
+        await SaveEditAsync();
+        tab = Tab.Code;
+        busy = true;
+        var key = $"{EditKey(level)}/{size}";
+        runs.Remove(key);
+        SetStatus("Starting…");
+        try
+        {
+            var code = await CodeForLevelAsync(level);
+            var outcome = await Runner.RunLessonAsync(language, code, harness, size, SetStatus);
+            runs[key] = outcome;
+            if (editor is not null) await editor.SetErrorLinesAsync(outcome.ErrorLines);
+        }
+        finally
+        {
+            busy = false;
+            status = null;
+        }
+    }
+
+    async Task BenchmarkAllAsync()
+    {
+        if (busy || variant is null) return;
+        await SaveEditAsync();
+        busy = true;
+        benchResults = [];
+        benchSize = size;
+        try
+        {
+            for (var n = 1; n <= variant.Levels.Count; n++)
+            {
+                benchRunning = n;
+                SetStatus($"Benchmarking level {n} of {variant.Levels.Count}…");
+                var code = await CodeForLevelAsync(n);
+                var edited = State.Edits.GetValueOrDefault(EditKey(n)) is { Length: > 0 } e && e != await Lessons.GetCodeAsync(Id, language, variant.Levels[n - 1].File);
+                var outcome = await Runner.RunLessonAsync(language, code, harness, size, s => SetStatus($"Level {n}: {s}"));
+                if (outcome.Error == "Stopped.") break;
+                benchResults = [.. benchResults, new LevelResult(n, variant.Levels[n - 1].Title, edited, outcome)];
+                runs[$"{EditKey(n)}/{size}"] = outcome;
+            }
+        }
+        finally
+        {
+            benchRunning = null;
+            busy = false;
+            status = null;
+        }
+    }
+
+    async Task StopAsync()
+    {
+        await Runner.StopAsync();
+    }
+}

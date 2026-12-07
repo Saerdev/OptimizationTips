@@ -1,0 +1,29 @@
+@using OptimizationTips.Web.Services
+@inject IJSRuntime JS
+
+@* The lines are drawn by JS (highlight.js) into an element Blazor doesn't manage, so
+   syntax highlighting can rewrite them freely. *@
+<div class="diff" @ref="root"></div>
+
+@code {
+    ElementReference root;
+    string? key;
+    string? drawn;
+
+    [Parameter, EditorRequired] public string Before { get; set; } = "";
+    [Parameter, EditorRequired] public string After { get; set; } = "";
+    [Parameter] public string Language { get; set; } = "csharp";
+
+    protected override void OnParametersSet() => key = Before + "\0" + After + "\0" + Language;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (drawn == key) return;
+        drawn = key;
+        var lines = LineDiff.Compute(Before, After)
+            .Select(l => new { kind = l.Kind.ToString().ToLowerInvariant(), text = l.Text, oldLine = l.OldLine, newLine = l.NewLine })
+            .ToArray();
+        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/highlight.js");
+        await module.InvokeVoidAsync("renderDiff", root, lines, Language);
+    }
+}

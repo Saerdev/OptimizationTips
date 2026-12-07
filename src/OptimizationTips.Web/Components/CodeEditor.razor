@@ -1,0 +1,52 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="editor @(ReadOnly ? "editor-readonly" : "")" @ref="host" style="@(Height is null ? null : $"height:{Height}")"></div>
+
+@code {
+    ElementReference host;
+    IJSObjectReference? module;
+    DotNetObjectReference<CodeEditor>? self;
+
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string Language { get; set; } = "csharp";
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public string? Height { get; set; }
+    [Parameter] public EventCallback OnRun { get; set; }
+    [Parameter] public Action? OnEdit { get; set; } // a plain delegate: no re-render per keystroke
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/editor.js");
+        self = DotNetObjectReference.Create(this);
+        await module.InvokeVoidAsync("createEditor", host, new { value = Value, language = Language, readOnly = ReadOnly }, self);
+    }
+
+    public async Task SetValueAsync(string value, string language)
+    {
+        Value = value;
+        Language = language;
+        if (module is not null) await module.InvokeVoidAsync("setValue", host, value, language);
+    }
+
+    public async Task<string> GetValueAsync() =>
+        module is null ? Value : await module.InvokeAsync<string>("getValue", host);
+
+    public async Task SetErrorLinesAsync(IEnumerable<int> lines)
+    {
+        if (module is not null) await module.InvokeVoidAsync("setMarkers", host, lines.ToArray());
+    }
+
+    [JSInvokable] public Task OnRunShortcut() => OnRun.InvokeAsync();
+    [JSInvokable] public void OnEdited() => OnEdit?.Invoke();
+
+    public async ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        if (module is not null)
+        {
+            try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+    }
+}

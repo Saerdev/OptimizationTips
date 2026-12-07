@@ -1,0 +1,29 @@
+{
+  "id": "word-frequency",
+  "title": "Counting words with a list",
+  "summary": "Counting with Contains() and Count() rescans the text for every distinct word. A dictionary counts everything in one pass.",
+  "category": "Strings",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [200, 500, 1500],
+      "defaultSize": 500,
+      "sizeLabel": "reviews",
+      "levels": [
+        { "title": "Distinct words in a List, Count() each one", "file": "level1", "complexity": "O(n × u)" },
+        { "title": "Count in a Dictionary", "file": "level2", "complexity": "O(n + u log u)" },
+        { "title": "One pass over the characters, no full sort", "file": "level3", "complexity": "O(n + u)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [300, 1000, 2500],
+      "defaultSize": 1000,
+      "sizeLabel": "reviews",
+      "levels": [
+        { "title": "includes() for distinct words, filter() to count", "file": "level1", "complexity": "O(n × u)" },
+        { "title": "Count in a Map", "file": "level2", "complexity": "O(n + u log u)" },
+        { "title": "Scan character codes, no full sort", "file": "level3", "complexity": "O(n + u)" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "top-k-leaderboard",
+  "title": "Re-sorting everything to find the top 10",
+  "summary": "Sorting a growing list after every new item is worse than quadratic. Keep it sorted, or better, keep only the 10 you need.",
+  "category": "Algorithms",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [500, 2000, 4000],
+      "defaultSize": 2000,
+      "sizeLabel": "scores",
+      "levels": [
+        { "title": "Re-sort the whole leaderboard on every score", "file": "level1", "complexity": "O(n² log n)" },
+        { "title": "Keep it sorted: BinarySearch + Insert", "file": "level2", "complexity": "O(n²)" },
+        { "title": "Only keep 10: a min-heap with PriorityQueue", "file": "level3", "complexity": "O(n log k)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [1000, 4000, 10000],
+      "defaultSize": 4000,
+      "sizeLabel": "scores",
+      "levels": [
+        { "title": "push() and sort() on every score", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Keep it sorted: binary search + splice()", "file": "level2", "complexity": "O(n²)" },
+        { "title": "Only keep 10: a small min-heap", "file": "level3", "complexity": "O(n log k)" }
+      ]
+    }
+  }
+}

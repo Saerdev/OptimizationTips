@@ -1,0 +1,20 @@
+@using OptimizationTips.Web.Services
+@inject IJSRuntime JS
+
+<div class="prose @Class" @ref="root">@MarkdownRenderer.Render(Markdown)</div>
+
+@code {
+    ElementReference root;
+    string? rendered;
+
+    [Parameter] public string? Markdown { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (rendered == Markdown) return;
+        rendered = Markdown;
+        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/highlight.js");
+        await module.InvokeVoidAsync("highlightBlocks", root);
+    }
+}

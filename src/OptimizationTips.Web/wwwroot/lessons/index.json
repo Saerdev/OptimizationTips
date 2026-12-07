@@ -1,0 +1,11 @@
+[
+  "lookup-in-loops",
+  "string-building",
+  "remove-in-loop",
+  "word-frequency",
+  "linq-reenumeration",
+  "exceptions-control-flow",
+  "top-k-leaderboard",
+  "regex-log-parsing",
+  "sequential-awaits"
+]

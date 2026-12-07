@@ -1,0 +1,76 @@
+@using OptimizationTips.Web.Services
+
+<div class="output" aria-live="polite">
+    @if (Status is not null)
+    {
+        <div class="output-status"><span class="spinner" aria-hidden="true"></span>@Status</div>
+    }
+    else if (Outcome is null)
+    {
+        <div class="output-empty">@Placeholder</div>
+    }
+    else
+    {
+        var o = Outcome;
+        @if (o.Ok)
+        {
+            <div class="output-summary">
+                <span class="badge badge-ok">✓ @(ShowTiming ? "Ran" : "Done")</span>
+                @if (ShowTiming)
+                {
+                    <span><strong>@Format.Duration(o.MedianMs)</strong> per call</span>
+                    <span class="muted">median of @o.Samples @(o.Samples == 1 ? "sample" : "samples"), @Format.Number(o.Iterations) @(o.Iterations == 1 ? "run" : "runs")</span>
+                }
+                else
+                {
+                    <span class="muted">in @Format.Duration(o.MedianMs)</span>
+                }
+                @if (o.CompileMs is { } c)
+                {
+                    <span class="muted">· compiled in @Format.Duration(c)</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="output-summary"><span class="badge badge-error">✗ @(o.Diagnostics.Any(d => d.IsError) ? "Compile error" : "Error")</span></div>
+        }
+
+        @if (o.Diagnostics.Count > 0)
+        {
+            <ul class="diagnostics">
+                @foreach (var d in o.Diagnostics.Take(30))
+                {
+                    <li class="diag-@d.Severity">
+                        <span class="diag-loc">@(d.File == "Harness.cs" ? "Harness" : "Line") @d.Line:@d.Column</span>
+                        <span class="diag-id">@d.Id</span> @d.Message
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (!string.IsNullOrEmpty(o.Error) && !o.Diagnostics.Any(d => d.IsError))
+        {
+            <pre class="output-error">@o.Error</pre>
+        }
+
+        @if (!string.IsNullOrEmpty(o.Description))
+        {
+            <div class="output-section-label">Result</div>
+            <pre class="output-result">@o.Description</pre>
+        }
+
+        @if (!string.IsNullOrEmpty(o.Output))
+        {
+            <div class="output-section-label">Console output</div>
+            <pre class="output-console">@o.Output</pre>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public RunOutcome? Outcome { get; set; }
+    [Parameter] public string? Status { get; set; }
+    [Parameter] public bool ShowTiming { get; set; } = true;
+    [Parameter] public string Placeholder { get; set; } = "Press Run (Ctrl+Enter) to compile and time this code.";
+}

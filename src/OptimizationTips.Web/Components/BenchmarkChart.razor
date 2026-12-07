@@ -1,0 +1,72 @@
+@using OptimizationTips.Web.Services
+
+@* One bar per level, length = median time on a linear scale, so the shrink is honest. *@
+<div class="bench" role="table" aria-label="Benchmark results by level">
+    @for (var i = 0; i < Titles.Count; i++)
+    {
+        var level = i + 1;
+        var result = Results.FirstOrDefault(r => r.Level == level);
+        var outcome = result?.Outcome;
+        var ok = outcome is { Ok: true };
+        var width = ok && max > 0 ? Math.Max(outcome!.MedianMs / max * 100, 0.4) : 0;
+        var matches = ok && baseline is { Outcome.Ok: true } && outcome!.Description == baseline.Outcome.Description;
+        var speedup = ok && baseline is { Outcome.Ok: true } ? baseline.Outcome.MedianMs / outcome!.MedianMs : 0;
+
+        <div class="bench-row @(level == Current ? "bench-current" : "")" role="row">
+            <div class="bench-label" role="rowheader">
+                <span class="bench-level">Level @level</span>
+                @if (result?.Edited == true) { <span class="chip chip-edited">edited</span> }
+                <span class="bench-title">@Titles[i]</span>
+            </div>
+            <div class="bench-track" role="cell">
+                @if (ok)
+                {
+                    <div class="bench-bar" style="width:@(width.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))%"
+                         tabindex="0"
+                         data-tip="Median @Format.Duration(outcome!.MedianMs) · fastest @Format.Duration(outcome.MinMs) · @outcome.Samples samples, @Format.Number(outcome.Iterations) runs"></div>
+                }
+                else if (Running == level)
+                {
+                    <div class="bench-running">running…</div>
+                }
+                else if (outcome is not null)
+                {
+                    <div class="bench-error">@(outcome.Error?.Split('\n')[0] ?? "Failed")</div>
+                }
+                else
+                {
+                    <div class="bench-pending">waiting</div>
+                }
+            </div>
+            <div class="bench-value" role="cell">
+                @if (ok)
+                {
+                    <strong>@Format.Duration(outcome!.MedianMs)</strong>
+                    <span class="bench-speedup @(speedup >= 10 ? "big" : "")">@(level == 1 ? "baseline" : $"{Format.Speedup(speedup)} faster")</span>
+                    @if (level > 1 && baseline is { Outcome.Ok: true })
+                    {
+                        <span class="bench-check @(matches ? "pass" : "fail")" title="@(matches ? "Same result as level 1" : $"Result differs from level 1: {outcome.Description}")">
+                            @(matches ? "✓ same result" : "✗ different result")
+                        </span>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    LevelResult? baseline;
+    double max;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Titles { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<LevelResult> Results { get; set; } = [];
+    [Parameter] public int Current { get; set; }
+    [Parameter] public int? Running { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        baseline = Results.FirstOrDefault(r => r.Level == 1);
+        max = Results.Where(r => r.Outcome.Ok).Select(r => r.Outcome.MedianMs).DefaultIfEmpty(0).Max();
+    }
+}

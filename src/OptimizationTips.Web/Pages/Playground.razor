@@ -1,0 +1,136 @@
+@page "/playground"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject CodeRunner Runner
+@inject AppState State
+
+<PageTitle>Playground · Hot Path</PageTitle>
+
+<div class="page">
+    <div class="playground-head">
+        <div>
+            <h1>Playground</h1>
+            <p class="muted">Try an idea, time it, compare two approaches. C# runs as a console program (top-level statements or <code>Main</code>); JavaScript runs as a script in a worker.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Language">
+            @foreach (var lang in new[] { Languages.CSharp, Languages.JavaScript })
+            {
+                <button class="@(lang == language ? "active" : "")" aria-pressed="@(lang == language)" disabled="@busy"
+                        @onclick="() => SwitchAsync(lang)">@Languages.DisplayName(lang)</button>
+            }
+        </div>
+    </div>
+
+    <div class="wb-card">
+        <div class="wb-tabs"><span class="tab-static">@(language == Languages.CSharp ? "Program.cs" : "script.js")</span></div>
+        <CodeEditor @ref="editor" Value="@source" Language="@language" Height="min(60vh, 560px)" OnRun="RunAsync" />
+        <div class="wb-toolbar">
+            <button class="btn btn-primary" disabled="@busy" @onclick="RunAsync" title="Ctrl+Enter">▶ Run</button>
+            @if (busy && language == Languages.JavaScript)
+            {
+                <button class="btn btn-ghost" @onclick="Runner.StopAsync">■ Stop</button>
+            }
+            <span class="spacer"></span>
+            <button class="btn btn-ghost" disabled="@busy" @onclick="ResetAsync">Reset example</button>
+        </div>
+        <OutputPanel Outcome="@outcome" Status="@status" ShowTiming="false" Placeholder="Press Run (Ctrl+Enter) to compile and run this program." />
+    </div>
+</div>
+
+@code {
+    const string CSharpExample = """
+        // Compare two ways to check "is this id in the list?" 20,000 times.
+        var ids = Enumerable.Range(0, 1_000).Select(i => i * 7).ToList();
+        var idSet = new HashSet<int>(ids);
+        var queries = Enumerable.Range(0, 20_000).Select(i => i % 8_000).ToArray();
+
+        var sw = Stopwatch.StartNew();
+        int hits = 0;
+        foreach (var q in queries)
+            if (ids.Contains(q)) hits++;           // List: scans up to 1,000 items
+        Console.WriteLine($"List.Contains:    {hits} hits in {sw.Elapsed.TotalMilliseconds:F1} ms");
+
+        sw.Restart();
+        hits = 0;
+        foreach (var q in queries)
+            if (idSet.Contains(q)) hits++;         // HashSet: one hash lookup
+        Console.WriteLine($"HashSet.Contains: {hits} hits in {sw.Elapsed.TotalMilliseconds:F1} ms");
+        """;
+
+    const string JavaScriptExample = """
+        // Compare two ways to check "is this id in the list?" 20,000 times.
+        const ids = Array.from({ length: 1_000 }, (_, i) => i * 7);
+        const idSet = new Set(ids);
+        const queries = Array.from({ length: 20_000 }, (_, i) => i % 8_000);
+
+        let start = performance.now();
+        let hits = 0;
+        for (const q of queries) if (ids.includes(q)) hits++;   // Array: scans up to 1,000 items
+        console.log(`Array.includes: ${hits} hits in ${(performance.now() - start).toFixed(1)} ms`);
+
+        start = performance.now();
+        hits = 0;
+        for (const q of queries) if (idSet.has(q)) hits++;      // Set: one hash lookup
+        console.log(`Set.has:        ${hits} hits in ${(performance.now() - start).toFixed(1)} ms`);
+        """;
+
+    static readonly Dictionary<string, string> Drafts = [];
+
+    CodeEditor? editor;
+    string language = Languages.CSharp;
+    string source = CSharpExample;
+    RunOutcome? outcome;
+    string? status;
+    bool busy;
+
+    static string Example(string lang) => lang == Languages.CSharp ? CSharpExample : JavaScriptExample;
+
+    protected override void OnInitialized()
+    {
+        language = State.PreferredLanguage;
+        source = Drafts.GetValueOrDefault(language) ?? Example(language);
+    }
+
+    async Task SwitchAsync(string lang)
+    {
+        if (editor is not null) Drafts[language] = await editor.GetValueAsync();
+        language = lang;
+        State.PreferredLanguage = lang;
+        source = Drafts.GetValueOrDefault(lang) ?? Example(lang);
+        outcome = null;
+        if (editor is not null) await editor.SetValueAsync(source, lang);
+    }
+
+    async Task ResetAsync()
+    {
+        Drafts.Remove(language);
+        source = Example(language);
+        outcome = null;
+        if (editor is not null)
+        {
+            await editor.SetValueAsync(source, language);
+            await editor.SetErrorLinesAsync([]);
+        }
+    }
+
+    async Task RunAsync()
+    {
+        if (busy || editor is null) return;
+        busy = true;
+        outcome = null;
+        status = "Starting…";
+        StateHasChanged();
+        try
+        {
+            source = await editor.GetValueAsync();
+            Drafts[language] = source;
+            outcome = await Runner.RunProgramAsync(language, source, s => { status = s; StateHasChanged(); });
+            await editor.SetErrorLinesAsync(outcome.ErrorLines);
+        }
+        finally
+        {
+            busy = false;
+            status = null;
+        }
+    }
+}

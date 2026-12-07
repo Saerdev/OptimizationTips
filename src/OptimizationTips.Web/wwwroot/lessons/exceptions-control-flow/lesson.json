@@ -1,0 +1,19 @@
+{
+  "id": "exceptions-control-flow",
+  "title": "Using exceptions to detect bad input",
+  "summary": "Catching FormatException to find malformed rows works, but every throw costs far more than a TryParse that simply returns false.",
+  "category": "Error handling",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [5000, 20000, 60000],
+      "defaultSize": 20000,
+      "sizeLabel": "CSV lines (1 in 3 malformed)",
+      "levels": [
+        { "title": "Parse, wrap the exception, log it", "file": "level1", "complexity": "O(n)" },
+        { "title": "TryParse and a length check, no exceptions", "file": "level2", "complexity": "O(n)" },
+        { "title": "Slice spans and parse in place, no Split", "file": "level3", "complexity": "O(n)" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "remove-in-loop",
+  "title": "Removing items from a list in a loop",
+  "summary": "Each Remove() or splice() searches and shifts the whole list. Do it in a loop and a linear clean-up turns quadratic; compact in one pass instead.",
+  "category": "Collections",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [5000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "orders",
+      "levels": [
+        { "title": "Remove() each match while looping over a copy", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Loop backwards with RemoveAt", "file": "level2", "complexity": "O(n²)" },
+        { "title": "One pass with RemoveAll", "file": "level3", "complexity": "O(n)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [5000, 10000, 20000],
+      "defaultSize": 20000,
+      "sizeLabel": "orders",
+      "levels": [
+        { "title": "indexOf() + splice() while looping over a copy", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Loop backwards with splice()", "file": "level2", "complexity": "O(n²)" },
+        { "title": "Compact in place with a write pointer", "file": "level3", "complexity": "O(n)" }
+      ]
+    }
+  }
+}

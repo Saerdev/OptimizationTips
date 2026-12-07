@@ -1,0 +1,86 @@
+# Hot Path
+
+A website that teaches common code optimizations to engineers in their first job. Each lesson starts from realistic code that a newer engineer would write and ship, then improves it over 2–3 levels until the final level is **at least 10× faster** than the original. Learners edit, compile and benchmark every level **in the browser**.
+
+- **C#** is compiled client-side with Roslyn and runs on the .NET WebAssembly runtime (Blazor WebAssembly). No server executes user code.
+- **JavaScript** runs in a Web Worker, so a runaway loop can be stopped.
+
+## Running it
+
+Requires the .NET 10 SDK.
+
+```powershell
+dotnet run --project src/OptimizationTips.Web --urls http://localhost:5240
+```
+
+Then open http://localhost:5240. The first C# run downloads the compiler (about 10 MB, lazy-loaded) and takes a few seconds; later runs compile in well under a second.
+
+To publish a static site (any static host works, e.g. GitHub Pages, Azure Static Web Apps, Netlify):
+
+```powershell
+dotnet publish src/OptimizationTips.Web -c Release -o publish
+```
+
+and serve `publish/wwwroot`. The app needs SPA fallback routing (unknown paths → `index.html`).
+
+## Verifying the lessons
+
+```powershell
+dotnet test
+```
+
+For every lesson and every C# level, the tests in `tests/OptimizationTips.Tests`:
+
+1. compile it with the same Roslyn setup the browser uses, with zero warnings,
+2. check that every level produces exactly the same result summary as the original,
+3. benchmark all levels at the lesson's default size and require each level to be faster than the previous one, and the last one to be **≥ 10× faster** than the original.
+
+JavaScript lessons (and the C# lessons on the WebAssembly runtime) are checked in a browser at `/selftest`, which runs the same checks there.
+
+## Project layout
+
+```
+src/OptimizationTips.Runtime/    Roslyn compiler wrapper, lesson harness contract, benchmark loop (shared by site and tests)
+src/OptimizationTips.Web/        Blazor WebAssembly site
+  Pages/                         Home, Lesson, Playground, About, SelfTest
+  Components/                    Code editor, markdown, diff view, benchmark chart, output panel
+  Services/                      Lesson loading, C# runner, JS runner
+  wwwroot/js/                    Editor, highlighter, JS worker runner
+  wwwroot/lessons/               All lesson content (see below)
+tests/OptimizationTips.Tests/    Lesson verification tests
+```
+
+## Writing a lesson
+
+Each lesson is a folder in `src/OptimizationTips.Web/wwwroot/lessons/<id>/`, listed in `lessons/index.json` (the order on the home page):
+
+```
+lesson.json            title, summary, category, difficulty, and per language: sizes, default size, levels
+intro.md               "## The ticket": the realistic scenario
+takeaways.md           key points and "when not to bother"
+csharp/harness.cs      data model + static class Harness { Setup(int size); Execute(input); Describe(result); }
+csharp/level1.cs       public static class Solution { ... }   (same signature in every level)
+csharp/level1.md       explanation of this level
+javascript/...         the same, with harness.js defining setup(size), execute(input), describe(result)
+```
+
+- `Setup` builds deterministic input (fixed random seed) and is never timed. `Execute` calls the solution and is timed; it may be `async`.
+- `Describe` returns a summary (counts, totals, a position-weighted checksum) used to prove every level computes the same answer.
+- If the solution mutates its input, declare `public const bool MutatesInput = true;` (C#) or `const mutatesInput = true;` (JS), and a fresh input is built before every timed call.
+- Pick sizes so level 1 runs in roughly 10–80 ms natively at the default size: the WebAssembly interpreter is 10–30× slower and the page is blocked while C# runs.
+
+Run `dotnet test` after adding a lesson, then `/selftest` in a browser for the JavaScript variant.
+
+## Lessons
+
+| Lesson | Languages | Levels |
+|---|---|---|
+| Searching a list inside a loop | C#, JS | `Where`/`filter` per item → group once → single pass with running totals → dense-ID array |
+| Building a big string with += | C# | `+=` in a loop → `StringBuilder` with a temp string per row → chained `Append`, pre-sized |
+| Removing items from a list in a loop | C#, JS | `Remove` while looping over a copy → backwards `RemoveAt` → `RemoveAll` / in-place compaction |
+| Counting words with a list | C#, JS | `List.Contains` + `Count` → `Dictionary` → one pass over the characters, top-10 selection |
+| Re-running a LINQ query by accident | C# | `Count()`/`ElementAt(i)` on a deferred query → `ToList()` in the wrong place → run the query once |
+| Using exceptions to detect bad input | C# | parse, wrap, rethrow, log → `TryParse` → span parsing, no `Split` |
+| Re-sorting everything to find the top 10 | C#, JS | re-sort on every score → sorted insert → min-heap of size 10 |
+| Parsing log lines with a new Regex every time | C# | `new Regex` per line → one static `Regex` → span parsing, ordinal timestamp compare |
+| Awaiting HTTP calls one at a time | C#, JS | sequential `await` → `Task.WhenAll` / `Promise.all` → de-duplicate first |

@@ -1,0 +1,54 @@
+@page "/about"
+
+<PageTitle>How it works · Hot Path</PageTitle>
+
+<div class="page narrow prose">
+    <h1>How it works</h1>
+
+    <h2>Everything runs in your browser</h2>
+    <p>
+        There is no server compiling your code. When you press <strong>Run</strong> on C#, the site downloads the
+        <a href="https://github.com/dotnet/roslyn">Roslyn</a> C# compiler (once, about 10 MB) and compiles your code
+        inside the page, on the .NET runtime for WebAssembly. JavaScript runs in a
+        <a href="https://developer.mozilla.org/docs/Web/API/Web_Workers_API">Web Worker</a> so a runaway loop can be stopped.
+        Nothing you type leaves your machine.
+    </p>
+
+    <h2>Lessons are made of three parts</h2>
+    <ul>
+        <li><strong>The solution</strong>: the code you edit. Every level of a lesson has the same method signature.</li>
+        <li><strong>The harness</strong>: read-only code that builds the same realistic input for every level (with a fixed random seed) and calls your solution.</li>
+        <li><strong>A result summary</strong>: a short description of the output, including a checksum. <em>Benchmark all levels</em> checks that every level produces exactly the same summary as the original, because a fast wrong answer isn't an optimization.</li>
+    </ul>
+
+    <h2 id="measuring">How we measure</h2>
+    <ol>
+        <li>The harness builds the input. This is never timed.</li>
+        <li>Your code runs once. That run's output and result are what you see, and its time decides how to measure the rest. If it took longer than half a second, that single run is the measurement.</li>
+        <li>Otherwise the code runs repeatedly for about half a second. Fast code runs in batches so each sample lasts at least 10 ms; browsers deliberately make timers coarse, so timing a single 5 µs call would be meaningless.</li>
+        <li>We report the <strong>median</strong> time per call, which ignores the odd slow sample caused by garbage collection or another tab.</li>
+    </ol>
+    <p>If a lesson's solution changes its input (removing items from a list, for example), a fresh copy is built before every call, outside the timer.</p>
+
+    <h2>Why your numbers differ from ours</h2>
+    <p>
+        Absolute times depend on your CPU, browser, battery mode and what else is running. Compare the <em>ratios</em> between levels; those are
+        what the lessons are about.
+    </p>
+    <p>
+        C# in the browser runs on the .NET <strong>WebAssembly interpreter</strong>, which is several times slower than .NET on a server, where
+        code is compiled to native machine code. The relative gains usually carry over: an O(n²) algorithm is O(n²) everywhere.
+        Small, constant-factor tricks can gain more or less than they would natively. Every lesson is also checked by an automated test suite
+        on native .NET to make sure the final level is at least 10× faster than the original.
+    </p>
+
+    <h2>Measuring your own code at work</h2>
+    <ul>
+        <li><strong>Profile before you optimize.</strong> Most code is not on the hot path. Find out where the time actually goes with a profiler (Visual Studio, dotTrace, PerfView, or the browser's Performance panel) before changing anything.</li>
+        <li><strong>Use a real benchmarking library</strong> for micro-benchmarks: <a href="https://benchmarkdotnet.org/">BenchmarkDotNet</a> for .NET and <a href="https://github.com/tinylibs/tinybench">tinybench</a> or <a href="https://github.com/evanwashere/mitata">mitata</a> for JavaScript. They handle warm-up, JIT tiers, outliers and statistics far better than a stopwatch.</li>
+        <li><strong>Test with production-sized data.</strong> Almost every bug in these lessons is invisible with 20 rows and painful with 200,000.</li>
+        <li><strong>Keep the readable version</strong> unless measurements say the fast one is needed. Several lessons stop recommending further steps for exactly this reason.</li>
+    </ul>
+
+    <p class="fineprint">Maintainers: <a href="selftest">run every lesson's benchmark in this browser</a>.</p>
+</div>

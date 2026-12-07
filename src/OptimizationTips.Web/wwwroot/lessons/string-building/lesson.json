@@ -1,0 +1,19 @@
+{
+  "id": "string-building",
+  "title": "Building a big string with +=",
+  "summary": "Appending to a string in a loop copies everything written so far, every time. A StringBuilder turns quadratic copying into a single pass.",
+  "category": "Strings",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 4000, 8000],
+      "defaultSize": 4000,
+      "sizeLabel": "customers (CSV rows)",
+      "levels": [
+        { "title": "Concatenate with += in a loop", "file": "level1", "complexity": "O(n²)" },
+        { "title": "StringBuilder, one temporary string per row", "file": "level2", "complexity": "O(n)" },
+        { "title": "Append each field into a pre-sized StringBuilder", "file": "level3", "complexity": "O(n)" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,79 @@
+﻿@page "/"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject LessonService Lessons
+
+<PageTitle>Hot Path · Learn to make code fast</PageTitle>
+
+<section class="hero">
+    <div class="hero-text">
+        <p class="eyebrow">For engineers in their first job</p>
+        <h1>Your code works. <span class="accent">Now make it fast.</span></h1>
+        <p class="lede">
+            Short, hands-on lessons on the performance mistakes nearly everyone makes early on.
+            Each one starts from realistic code that passes review, then improves it level by level
+            until the last version is <strong>at least 10× faster</strong>. Edit the code, compile it and
+            benchmark it right here in your browser.
+        </p>
+        <div class="hero-actions">
+            @if (lessons.Count > 0)
+            {
+                <a class="btn btn-primary btn-lg" href="lessons/@lessons[0].Id">Start the first lesson</a>
+            }
+            <a class="btn btn-lg" href="playground">Open the playground</a>
+        </div>
+    </div>
+    <div class="hero-card" aria-hidden="true">
+        <div class="hero-card-head">Same answer, same input</div>
+        <div class="hero-bar"><span>Original</span><div class="hb hb-1"></div><em>1×</em></div>
+        <div class="hero-bar"><span>Level 2</span><div class="hb hb-2"></div><em>31× faster</em></div>
+        <div class="hero-bar"><span>Level 3</span><div class="hb hb-3"></div><em>127× faster</em></div>
+        <div class="hero-bar"><span>Level 4</span><div class="hb hb-4"></div><em>234× faster</em></div>
+        <div class="hero-card-foot">Time per call, lesson 1 in C#, one native run on a laptop. Bars to scale.</div>
+    </div>
+</section>
+
+<section class="how">
+    <div><span class="how-num">1</span><h3>Read the ticket</h3><p>Every lesson starts with a realistic task and the code a new engineer would ship for it.</p></div>
+    <div><span class="how-num">2</span><h3>Step through the levels</h3><p>Each level explains one improvement: what changed, why it's faster, and when it isn't worth it.</p></div>
+    <div><span class="how-num">3</span><h3>Run it yourself</h3><p>C# compiles in your browser with Roslyn; JavaScript runs in a worker. Benchmark every level on the same data.</p></div>
+</section>
+
+<section class="lessons">
+    <h2>Lessons</h2>
+    @if (lessons.Count == 0)
+    {
+        <p class="muted">Loading lessons…</p>
+    }
+    <div class="lesson-grid-cards">
+        @for (var i = 0; i < lessons.Count; i++)
+        {
+            var lesson = lessons[i];
+            var cs = lesson.Variants.GetValueOrDefault(Languages.CSharp) ?? lesson.Variants.Values.First();
+            <a class="lesson-card" href="lessons/@lesson.Id">
+                <div class="lesson-card-top">
+                    <span class="lesson-num">@((i + 1).ToString("00"))</span>
+                    <span class="chip">@lesson.Category</span>
+                    <span class="chip chip-quiet">@lesson.Difficulty</span>
+                </div>
+                <h3>@lesson.Title</h3>
+                <p>@lesson.Summary</p>
+                <div class="lesson-card-foot">
+                    <span class="complexity">@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity</span>
+                    <span class="langs">
+                        @foreach (var lang in lesson.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
+                        {
+                            <span class="lang lang-@lang">@Languages.DisplayName(lang)</span>
+                        }
+                    </span>
+                </div>
+            </a>
+        }
+    </div>
+</section>
+
+@code {
+    IReadOnlyList<LessonManifest> lessons = [];
+
+    protected override async Task OnInitializedAsync() => lessons = await Lessons.GetAllAsync();
+}

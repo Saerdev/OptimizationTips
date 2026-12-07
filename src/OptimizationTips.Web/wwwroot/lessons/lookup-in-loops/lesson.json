@@ -1,0 +1,31 @@
+{
+  "id": "lookup-in-loops",
+  "title": "Searching a list inside a loop",
+  "summary": "A .Where() or .filter() inside a loop quietly turns a linear job into a quadratic one. Group once, then look things up.",
+  "category": "Collections",
+  "difficulty": "Beginner",
+  "variants": {
+    "csharp": {
+      "sizes": [200, 1000, 3000],
+      "defaultSize": 1000,
+      "sizeLabel": "customers (×10 orders)",
+      "levels": [
+        { "title": "Filter every order for every customer", "file": "level1", "complexity": "O(c × o)" },
+        { "title": "Group the orders once with ToLookup", "file": "level2", "complexity": "O(c + o)" },
+        { "title": "One pass, running totals in a Dictionary", "file": "level3", "complexity": "O(c + o)" },
+        { "title": "Dense IDs: an array is the fastest hash table", "file": "level4", "complexity": "O(c + o)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [200, 1000, 3000],
+      "defaultSize": 1000,
+      "sizeLabel": "customers (×10 orders)",
+      "levels": [
+        { "title": "filter() every order for every customer", "file": "level1", "complexity": "O(c × o)" },
+        { "title": "Group the orders once with Map.groupBy", "file": "level2", "complexity": "O(c + o)" },
+        { "title": "One pass, running totals in a Map", "file": "level3", "complexity": "O(c + o)" },
+        { "title": "Dense IDs: a typed array instead of a Map", "file": "level4", "complexity": "O(c + o)" }
+      ]
+    }
+  }
+}

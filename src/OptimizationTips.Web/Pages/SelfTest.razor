@@ -1,0 +1,99 @@
+@page "/selftest"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject LessonService Lessons
+@inject CodeRunner Runner
+
+<PageTitle>Self-test · Hot Path</PageTitle>
+
+<div class="page">
+    <h1>Self-test</h1>
+    <p class="muted">
+        Benchmarks every level of every lesson at its default size in this browser, and checks that all levels agree with the
+        original and that the final level is at least 10× faster. The C# runs block the page while they execute.
+    </p>
+    <div class="wb-toolbar plain">
+        <label>Language
+            <select @bind="filter" disabled="@busy">
+                <option value="">All</option>
+                <option value="@Languages.CSharp">C#</option>
+                <option value="@Languages.JavaScript">JavaScript</option>
+            </select>
+        </label>
+        <button class="btn btn-primary" disabled="@busy" @onclick="RunAllAsync">Run self-test</button>
+        @if (status is not null) { <span class="muted"><span class="spinner"></span>@status</span> }
+        @if (done) { <strong id="selftest-summary" class="@(rows.All(r => r.Pass) ? "pass" : "fail")">@rows.Count(r => r.Pass) / @rows.Count passed</strong> }
+    </div>
+
+    <table class="selftest">
+        <thead><tr><th>Lesson</th><th>Language</th><th>n</th><th>Levels (median, speedup vs. original)</th><th>Same result</th><th>Final</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in rows)
+            {
+                <tr>
+                    <td><a href="lessons/@row.Lesson">@row.Lesson</a></td>
+                    <td>@Languages.DisplayName(row.Language)</td>
+                    <td>@Format.Number(row.Size)</td>
+                    <td class="selftest-levels">
+                        @foreach (var r in row.Results)
+                        {
+                            <span class="@(r.Ok ? "" : "fail")" title="@r.Error">L@(row.Results.IndexOf(r) + 1): @(r.Ok ? $"{Format.Duration(r.MedianMs)} ({Format.Speedup(row.Results[0].MedianMs / r.MedianMs)})" : "error")</span>
+                        }
+                    </td>
+                    <td class="@(row.AllMatch ? "pass" : "fail")">@(row.AllMatch ? "yes" : "NO")</td>
+                    <td class="@(row.FinalSpeedup >= 10 ? "pass" : "fail")">@Format.Speedup(row.FinalSpeedup)</td>
+                    <td class="@(row.Pass ? "pass" : "fail")">@(row.Pass ? "PASS" : "FAIL")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    sealed record Row(string Lesson, string Language, int Size, List<RunOutcome> Results)
+    {
+        public bool AllMatch => Results.All(r => r.Ok && r.Description == Results[0].Description);
+        public double FinalSpeedup => Results.Count > 1 && Results[^1].Ok && Results[0].Ok ? Results[0].MedianMs / Results[^1].MedianMs : 0;
+        public bool Pass => AllMatch && FinalSpeedup >= 10;
+    }
+
+    readonly List<Row> rows = [];
+    string filter = "";
+    string? status;
+    bool busy, done;
+
+    async Task RunAllAsync()
+    {
+        busy = true;
+        done = false;
+        rows.Clear();
+        try
+        {
+            foreach (var lesson in await Lessons.GetAllAsync())
+            {
+                foreach (var (language, variant) in lesson.Variants)
+                {
+                    if (filter != "" && filter != language) continue;
+                    var row = new Row(lesson.Id, language, variant.DefaultSize, []);
+                    rows.Add(row);
+                    var harness = await Lessons.GetHarnessAsync(lesson.Id, language);
+                    foreach (var level in variant.Levels)
+                    {
+                        status = $"{lesson.Id} · {Languages.DisplayName(language)} · {level.File}";
+                        StateHasChanged();
+                        await Task.Delay(1);
+                        var code = await Lessons.GetCodeAsync(lesson.Id, language, level.File);
+                        row.Results.Add(await Runner.RunLessonAsync(language, code, harness, variant.DefaultSize, s => { }));
+                    }
+                    StateHasChanged();
+                }
+            }
+        }
+        finally
+        {
+            busy = false;
+            done = true;
+            status = null;
+        }
+    }
+}
