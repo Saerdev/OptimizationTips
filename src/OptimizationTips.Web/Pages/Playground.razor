@@ -21,9 +21,20 @@
         </div>
     </div>
 
+    @if (expanded)
+    {
+        <div class="workbench-backdrop" @onclick="() => expanded = false"></div>
+    }
+    <div class="pg-workbench @(expanded ? "expanded" : "")" @onkeydown="OnKey">
     <div class="wb-card">
-        <div class="wb-tabs"><span class="tab-static">@(language == Languages.CSharp ? "Program.cs" : "script.js")</span></div>
-        <CodeEditor @ref="editor" Value="@source" Language="@language" Height="min(60vh, 560px)" OnRun="RunAsync" />
+        <div class="wb-tabs">
+            <span class="tab-static">@(language == Languages.CSharp ? "Program.cs" : "script.js")</span>
+            <button class="wb-expand" aria-pressed="@expanded" @onclick="() => expanded = !expanded"
+                    title="@(expanded ? "Exit full screen (Esc)" : "Full screen")">
+                <span aria-hidden="true">@(expanded ? "⤡" : "⤢")</span> @(expanded ? "Exit full screen" : "Full screen")
+            </button>
+        </div>
+        <CodeEditor @ref="editor" Value="@source" Language="@language" Height="var(--pg-editor-height)" OnRun="RunAsync" />
         <div class="wb-toolbar">
             <button class="btn btn-primary" disabled="@busy" @onclick="RunAsync" title="Ctrl+Enter">▶ Run</button>
             @if (busy && language == Languages.JavaScript)
@@ -35,9 +46,17 @@
         </div>
         <OutputPanel Outcome="@outcome" Status="@status" ShowTiming="false" Placeholder="Press Run (Ctrl+Enter) to compile and run this program." />
     </div>
+    </div>
 </div>
 
 @code {
+    bool expanded;
+
+    void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && expanded) expanded = false;
+    }
+
     const string CSharpExample = """
         // Compare two ways to check "is this id in the list?" 20,000 times.
         var ids = Enumerable.Range(0, 1_000).Select(i => i * 7).ToList();

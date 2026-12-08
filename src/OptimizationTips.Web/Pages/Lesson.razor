@@ -23,7 +23,7 @@ else
 {
     <div class="lesson-page">
         <header class="lesson-header">
-            <nav class="crumbs"><a href="">Lessons</a> <span aria-hidden="true">/</span> @manifest.Category</nav>
+            <nav class="crumbs"><a href="">Lessons</a> <span aria-hidden="true">/</span> <a href="./#@manifest.Difficulty.ToLowerInvariant()">@manifest.Difficulty</a> <span aria-hidden="true">/</span> @manifest.Category</nav>
             <div class="lesson-heading">
                 <div>
                     <h1>@manifest.Title</h1>
@@ -107,7 +107,14 @@ else
                 }
             </article>
 
-            <section class="workbench" aria-label="Code workbench">
+            <div class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the code panel" tabindex="0"
+                 title="Drag to resize the code panel (double-click to reset)"></div>
+
+            @if (expanded)
+            {
+                <div class="workbench-backdrop" @onclick="() => expanded = false"></div>
+            }
+            <section class="workbench @(expanded ? "expanded" : "")" aria-label="Code workbench" @onkeydown="OnWorkbenchKey">
                 <div class="wb-card">
                     <div class="wb-tabs" role="tablist">
                         <button role="tab" aria-selected="@(tab == Tab.Code)" class="@(tab == Tab.Code ? "active" : "")" @onclick="() => SetTab(Tab.Code)">
@@ -118,6 +125,10 @@ else
                         {
                             <button role="tab" aria-selected="@(tab == Tab.Diff)" class="@(tab == Tab.Diff ? "active" : "")" @onclick="() => SetTab(Tab.Diff)">Changes from level @(level - 1)</button>
                         }
+                        <button class="wb-expand" aria-pressed="@expanded" @onclick="() => expanded = !expanded"
+                                title="@(expanded ? "Exit full screen (Esc)" : "Full screen")">
+                            <span aria-hidden="true">@(expanded ? "⤡" : "⤢")</span> @(expanded ? "Exit full screen" : "Full screen")
+                        </button>
                     </div>
 
                     <div class="wb-pane" hidden="@(tab != Tab.Code)">
@@ -290,6 +301,13 @@ else
     }
 
     void SetTab(Tab t) => tab = t;
+
+    bool expanded;
+
+    void OnWorkbenchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && expanded) expanded = false;
+    }
 
     void OnSizeChanged(ChangeEventArgs e)
     {

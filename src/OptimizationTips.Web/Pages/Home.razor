@@ -2,6 +2,7 @@
 @using OptimizationTips.Runtime
 @using OptimizationTips.Web.Services
 @inject LessonService Lessons
+@inject IJSRuntime JS
 
 <PageTitle>Hot Path · Learn to make code fast</PageTitle>
 
@@ -45,35 +46,69 @@
     {
         <p class="muted">Loading lessons…</p>
     }
-    <div class="lesson-grid-cards">
-        @for (var i = 0; i < lessons.Count; i++)
-        {
-            var lesson = lessons[i];
-            var cs = lesson.Variants.GetValueOrDefault(Languages.CSharp) ?? lesson.Variants.Values.First();
-            <a class="lesson-card" href="lessons/@lesson.Id">
-                <div class="lesson-card-top">
-                    <span class="lesson-num">@((i + 1).ToString("00"))</span>
-                    <span class="chip">@lesson.Category</span>
-                    <span class="chip chip-quiet">@lesson.Difficulty</span>
-                </div>
-                <h3>@lesson.Title</h3>
-                <p>@lesson.Summary</p>
-                <div class="lesson-card-foot">
-                    <span class="complexity">@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity</span>
-                    <span class="langs">
-                        @foreach (var lang in lesson.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
-                        {
-                            <span class="lang lang-@lang">@Languages.DisplayName(lang)</span>
-                        }
-                    </span>
-                </div>
-            </a>
-        }
-    </div>
+    @foreach (var group in groups)
+    {
+        <div class="lesson-group" id="@group.Key.ToLowerInvariant()">
+            <div class="lesson-group-head">
+                <h3>@group.Key <span class="lesson-group-count">@group.Count() lessons</span></h3>
+                <p>@Blurb(group.Key)</p>
+            </div>
+            <div class="lesson-grid-cards">
+                @foreach (var lesson in group)
+                {
+                    var cs = lesson.Variants.GetValueOrDefault(Languages.CSharp) ?? lesson.Variants.Values.First();
+                    <a class="lesson-card" href="lessons/@lesson.Id">
+                        <div class="lesson-card-top">
+                            <span class="lesson-num">@numbers[lesson].ToString("00")</span>
+                            <span class="chip">@lesson.Category</span>
+                        </div>
+                        <h3>@lesson.Title</h3>
+                        <p>@lesson.Summary</p>
+                        <div class="lesson-card-foot">
+                            <span class="complexity">@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity</span>
+                            <span class="langs">
+                                @foreach (var lang in lesson.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
+                                {
+                                    <span class="lang lang-@lang">@Languages.DisplayName(lang)</span>
+                                }
+                            </span>
+                        </div>
+                    </a>
+                }
+            </div>
+        </div>
+    }
 </section>
 
 @code {
     IReadOnlyList<LessonManifest> lessons = [];
 
-    protected override async Task OnInitializedAsync() => lessons = await Lessons.GetAllAsync();
+    // LessonService already returns lessons sorted by difficulty, so grouping keeps that order
+    // and a lesson's number is simply its position in the list.
+    List<IGrouping<string, LessonManifest>> groups = [];
+    Dictionary<LessonManifest, int> numbers = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        lessons = await Lessons.GetAllAsync();
+        groups = lessons.GroupBy(l => string.IsNullOrWhiteSpace(l.Difficulty) ? "Other" : l.Difficulty).ToList();
+        numbers = lessons.Select((l, i) => (l, i)).ToDictionary(x => x.l, x => x.i + 1);
+    }
+
+    bool scrolled;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrolled || groups.Count == 0) return;
+        scrolled = true;
+        try { await JS.InvokeVoidAsync("hotPathScrollToHash"); } catch (JSException) { }
+    }
+
+    static string Blurb(string difficulty) => difficulty switch
+    {
+        "Beginner" => "The mistakes almost everyone makes in their first year: a list where you need a lookup, strings built in a loop, work repeated by accident.",
+        "Intermediate" => "When the obvious fix isn't the last step: the right data structure for the job, avoiding allocations in hot loops, and doing each piece of work exactly once.",
+        "Advanced" => "Squeezing out the last factor: memory layout, vectorization and the runtime's internals.",
+        _ => "",
+    };
 }

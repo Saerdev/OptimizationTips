@@ -39,7 +39,16 @@ public sealed class LessonService(HttpClient http)
     {
         var ids = JsonSerializer.Deserialize<List<string>>(await FetchAsync("lessons/index.json"), LessonJson.Options) ?? [];
         var lessons = await Task.WhenAll(ids.Select(GetAsync));
-        return lessons.OfType<LessonManifest>().ToList();
+        // Beginner lessons first, then Intermediate, ...; index.json order within each level (OrderBy is stable).
+        return lessons.OfType<LessonManifest>().OrderBy(l => DifficultyRank(l.Difficulty)).ToList();
+    }
+
+    public static readonly string[] Difficulties = ["Beginner", "Intermediate", "Advanced"];
+
+    public static int DifficultyRank(string difficulty)
+    {
+        var i = Array.IndexOf(Difficulties, difficulty);
+        return i < 0 ? Difficulties.Length : i;
     }
 
     // Lesson files aren't fingerprinted, so ask the browser to revalidate them: an unchanged

@@ -5,7 +5,11 @@
   "word-frequency",
   "linq-reenumeration",
   "exceptions-control-flow",
+  "sequential-awaits",
   "top-k-leaderboard",
   "regex-log-parsing",
-  "sequential-awaits"
+  "moving-average",
+  "overlapping-bookings",
+  "composite-keys",
+  "org-chart-rollups"
 ]

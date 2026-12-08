@@ -1,5 +1,7 @@
 # Hot Path
 
+**Live site: https://saerdev.github.io/OptimizationTips/**
+
 A website that teaches common code optimizations to engineers in their first job. Each lesson starts from realistic code that a newer engineer would write and ship, then improves it over 2–3 levels until the final level is **at least 10× faster** than the original. Learners edit, compile and benchmark every level **in the browser**.
 
 - **C#** is compiled client-side with Roslyn and runs on the .NET WebAssembly runtime (Blazor WebAssembly). No server executes user code.
@@ -83,6 +85,10 @@ Run `dotnet test` after adding a lesson, then `/selftest` in a browser for the J
 
 ## Lessons
 
+The home page groups lessons by `difficulty` (Beginner, then Intermediate), keeping `index.json` order within each group.
+
+**Beginner**
+
 | Lesson | Languages | Levels |
 |---|---|---|
 | Searching a list inside a loop | C#, JS | `Where`/`filter` per item → group once → single pass with running totals → dense-ID array |
@@ -91,6 +97,15 @@ Run `dotnet test` after adding a lesson, then `/selftest` in a browser for the J
 | Counting words with a list | C#, JS | `List.Contains` + `Count` → `Dictionary` → one pass over the characters, top-10 selection |
 | Re-running a LINQ query by accident | C# | `Count()`/`ElementAt(i)` on a deferred query → `ToList()` in the wrong place → run the query once |
 | Using exceptions to detect bad input | C# | parse, wrap, rethrow, log → `TryParse` → span parsing, no `Split` |
+| Awaiting HTTP calls one at a time | C#, JS | sequential `await` → `Task.WhenAll` / `Promise.all` → de-duplicate first |
+
+**Intermediate**
+
+| Lesson | Languages | Levels |
+|---|---|---|
 | Re-sorting everything to find the top 10 | C#, JS | re-sort on every score → sorted insert → min-heap of size 10 |
 | Parsing log lines with a new Regex every time | C# | `new Regex` per line → one static `Regex` → span parsing, ordinal timestamp compare |
-| Awaiting HTTP calls one at a time | C#, JS | sequential `await` → `Task.WhenAll` / `Promise.all` → de-duplicate first |
+| Recomputing a rolling average from scratch | C#, JS | `Where`/`filter` over all samples per point → walk back to the window edge → running sum with two pointers |
+| Checking every pair for overlapping bookings | C#, JS | `Any`/`some` over all bookings → group by room first → sort each room and sweep |
+| Gluing IDs into string keys | C#, JS | `$"{store}-{product}"` keys → tuple key, one lookup → packed `int` key → flat array |
+| Re-adding up the org chart for every manager | C#, JS | `Where` + recursion per employee → reports lookup → memoized totals → one bottom-up pass over arrays |

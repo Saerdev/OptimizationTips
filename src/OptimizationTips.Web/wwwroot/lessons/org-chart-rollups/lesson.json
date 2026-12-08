@@ -1,0 +1,31 @@
+{
+  "id": "org-chart-rollups",
+  "title": "Re-adding up the org chart for every manager",
+  "summary": "Recursing over parent pointers re-scans the list and re-adds every team once per ancestor. Index the children, remember each subtree, then roll totals up in one pass.",
+  "category": "Algorithms",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [300, 1500, 3000],
+      "defaultSize": 1500,
+      "sizeLabel": "employees",
+      "levels": [
+        { "title": "Where() for the reports, recurse, repeat for everyone", "file": "level1", "complexity": "O(n² × depth)" },
+        { "title": "Index the reports once with ToLookup", "file": "level2", "complexity": "O(n × depth)" },
+        { "title": "Memoize: add up each team only once", "file": "level3", "complexity": "O(n)" },
+        { "title": "One bottom-up pass over arrays, no recursion", "file": "level4", "complexity": "O(n)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [300, 1500, 3000],
+      "defaultSize": 1500,
+      "sizeLabel": "employees",
+      "levels": [
+        { "title": "filter() for the reports, recurse, repeat for everyone", "file": "level1", "complexity": "O(n² × depth)" },
+        { "title": "Index the reports once with Map.groupBy", "file": "level2", "complexity": "O(n × depth)" },
+        { "title": "Memoize: add up each team only once", "file": "level3", "complexity": "O(n)" },
+        { "title": "One bottom-up pass over typed arrays, no recursion", "file": "level4", "complexity": "O(n)" }
+      ]
+    }
+  }
+}

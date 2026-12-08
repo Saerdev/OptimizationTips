@@ -1,0 +1,29 @@
+{
+  "id": "moving-average",
+  "title": "Recomputing a rolling average from scratch",
+  "summary": "Re-scanning the data for every point of a moving average is quadratic. Slide the window instead: add what enters, subtract what leaves.",
+  "category": "Algorithms",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 4000, 8000],
+      "defaultSize": 4000,
+      "sizeLabel": "requests (~300 per 5-min window)",
+      "levels": [
+        { "title": "Filter all requests for every point with Where + Average", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Walk back from each point, stop at the window's edge", "file": "level2", "complexity": "O(n × w)" },
+        { "title": "Slide the window: a running sum with two pointers", "file": "level3", "complexity": "O(n)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [1000, 4000, 8000],
+      "defaultSize": 4000,
+      "sizeLabel": "requests (~300 per 5-min window)",
+      "levels": [
+        { "title": "filter() all requests for every point, then reduce()", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Walk back from each point, stop at the window's edge", "file": "level2", "complexity": "O(n × w)" },
+        { "title": "Slide the window: a running sum with two pointers", "file": "level3", "complexity": "O(n)" }
+      ]
+    }
+  }
+}

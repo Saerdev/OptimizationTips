@@ -1,0 +1,29 @@
+{
+  "id": "overlapping-bookings",
+  "title": "Checking every pair for overlapping bookings",
+  "summary": "Comparing every booking with every other one is quadratic. Split by room, then sort by start time and one pass finds every clash.",
+  "category": "Algorithms",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 2500, 5000],
+      "defaultSize": 2500,
+      "sizeLabel": "bookings (12 rooms)",
+      "levels": [
+        { "title": "Compare every booking with every other booking", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Group by room first, then check within the room", "file": "level2", "complexity": "O(n² / rooms)" },
+        { "title": "Sort each room by start time and sweep", "file": "level3", "complexity": "O(n log n)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [1000, 2500, 5000],
+      "defaultSize": 2500,
+      "sizeLabel": "bookings (12 rooms)",
+      "levels": [
+        { "title": "some() over every booking, for every booking", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Group by room first, then check within the room", "file": "level2", "complexity": "O(n² / rooms)" },
+        { "title": "Sort each room by start time and sweep", "file": "level3", "complexity": "O(n log n)" }
+      ]
+    }
+  }
+}

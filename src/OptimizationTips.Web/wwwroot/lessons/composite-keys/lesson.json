@@ -1,0 +1,30 @@
+{
+  "id": "composite-keys",
+  "title": "Gluing IDs into string keys",
+  "summary": "A key like $\"{store}-{product}\" formats, allocates and hashes a new string on every lookup. Use a tuple, pack the IDs into one number, or index an array.",
+  "category": "Collections",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [50000, 500000, 1000000],
+      "defaultSize": 500000,
+      "sizeLabel": "sales",
+      "levels": [
+        { "title": "String keys: $\"{store}-{product}\" on every sale", "file": "level1", "complexity": "O(n), 1 string + 2 hashes per sale" },
+        { "title": "A ValueTuple key, and one lookup instead of two", "file": "level2", "complexity": "O(n), no allocations" },
+        { "title": "Pack both IDs into a single int key", "file": "level3", "complexity": "O(n), trivial hash" },
+        { "title": "Dense IDs: a flat array indexed by store × width + product", "file": "level4", "complexity": "O(n), no hashing" }
+      ]
+    },
+    "javascript": {
+      "sizes": [50000, 500000, 1000000],
+      "defaultSize": 500000,
+      "sizeLabel": "sales",
+      "levels": [
+        { "title": "Template-string keys in a Map", "file": "level1", "complexity": "O(n), 1 string per sale" },
+        { "title": "One number per pair: store × width + product", "file": "level2", "complexity": "O(n), no strings" },
+        { "title": "Dense IDs: an Int32Array instead of a Map", "file": "level3", "complexity": "O(n), no hashing" }
+      ]
+    }
+  }
+}
