@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Measure fully optimized code from the first call. With tiering on, the short benchmark window
+         can end before the JIT optimizes generic code that isn't precompiled in the framework
+         (e.g. Dictionary's span lookups), which makes a faster level look slower, depending on the machine. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>

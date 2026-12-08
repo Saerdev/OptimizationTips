@@ -1,5 +1,10 @@
+using System.Buffers;
+
 public static class Solution
 {
+    // Precomputed once: lets IndexOfAny check many characters at a time (SIMD) instead of one by one.
+    static readonly SearchValues<char> Separators = SearchValues.Create(" \n,.!?");
+
     public static List<WordCount> TopWords(string text, int count)
     {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -8,36 +13,27 @@ public static class Solution
         // so a word can be looked up without first turning it into a string.
         var lookup = counts.GetAlternateLookup<ReadOnlySpan<char>>();
 
-        Span<char> word = stackalloc char[64]; // the current word, already lowercased
-        int length = 0;
+        Span<char> lower = stackalloc char[64]; // the current word, lowercased
+        ReadOnlySpan<char> rest = text;
 
-        foreach (char c in text)
+        while (!rest.IsEmpty)
         {
-            if (c is ' ' or '\n' or ',' or '.' or '!' or '?')
+            // The next word is everything up to the next separator (or the end of the text).
+            int end = rest.IndexOfAny(Separators);
+            if (end < 0) end = rest.Length;
+
+            if (end > 0)
             {
-                if (length > 0)
-                {
-                    // One hash lookup. A string is allocated only the first time a word is seen.
-                    ref int n = ref CollectionsMarshal.GetValueRefOrAddDefault(lookup, word.Slice(0, length), out _);
-                    n++;
-                    length = 0;
-                }
-                continue;
+                ReadOnlySpan<char> word = rest.Slice(0, end); // a view into the text: no copy
+                if (word.Length > lower.Length) lower = new char[word.Length]; // rare: a very long "word"
+                int length = word.ToLowerInvariant(lower);
+
+                // One hash lookup. A string is allocated only the first time a word is seen.
+                ref int n = ref CollectionsMarshal.GetValueRefOrAddDefault(lookup, lower.Slice(0, length), out _);
+                n++;
             }
 
-            if (length == word.Length) // a "word" longer than 64 characters: move to a bigger buffer
-            {
-                var bigger = new char[word.Length * 2];
-                word.CopyTo(bigger);
-                word = bigger;
-            }
-            word[length++] = char.ToLowerInvariant(c);
-        }
-
-        if (length > 0) // the text didn't end with a separator
-        {
-            ref int n = ref CollectionsMarshal.GetValueRefOrAddDefault(lookup, word.Slice(0, length), out _);
-            n++;
+            rest = end < rest.Length ? rest.Slice(end + 1) : default;
         }
 
         // We only need the best `count` entries, so don't sort all of them: keep a small list
