@@ -232,7 +232,8 @@ select {
 .step-kicker { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); font-weight: 600; }
 .step-kicker em { color: var(--warn); font-style: normal; text-transform: none; letter-spacing: 0; }
 .step-title { font-size: 0.8125rem; font-weight: 600; line-height: 1.3; }
-.step .complexity { grid-column: 2; justify-self: start; }
+/* Long complexities wrap inside the card instead of spilling out of it. */
+.step .complexity { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 
 .lesson-grid { display: grid; grid-template-columns: minmax(0, var(--prose-width, 40%)) 1.5rem minmax(0, 1fr); gap: 0.25rem; align-items: stretch; }
 .lesson-prose { min-width: 0; align-self: start; }

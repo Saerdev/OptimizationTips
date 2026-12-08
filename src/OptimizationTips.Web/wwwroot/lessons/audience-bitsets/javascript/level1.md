@@ -13,12 +13,12 @@ Then the outer `map` moves on to the next campaign and does it all again, **from
 
 ### Adding it up
 
-At the default size, a campaign ANDs 3 segments on average, and the segments it builds `Set`s for hold about 38,500 users between them. Across 400 campaigns that's:
+At the default size (300,000 users), a campaign ANDs 3 segments on average, and the segments it builds `Set`s for hold about 128,000 users between them. Across 1,200 campaigns that's:
 
-- about **15 million** `Set` inserts, and
-- about **8.7 million** callback calls and `has` lookups as the audience is filtered,
+- about **153 million** `Set` inserts, and
+- about **84 million** callback calls and `has` lookups as the audience is filtered,
 
-for 16 segments that never change. It also starts from whichever segment happens to be listed *first*. If that's "Has the mobile app" (60% of users), it filters 60,000 ids even when the next segment is "Beta tester" with 1,000. That's **O(campaigns × segment sizes)**, with a big constant for the hashing.
+for 16 segments that never change. It also starts from whichever segment happens to be listed *first*. If that's "Has the mobile app" (60% of users), it filters 180,000 ids even when the next segment is "Beta tester" with 3,000. With *c* campaigns and *s* user ids across all the segment lists, every campaign hashes its own share of *s* again: **O(c·s)**, with a big constant for the hashing.
 
 > **Spot it in code review:** `new Set(...)`, `new Map(...)` or `includes` over data that doesn't change, inside a loop or a `map` callback.
 

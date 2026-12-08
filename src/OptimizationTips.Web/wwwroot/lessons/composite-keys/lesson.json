@@ -10,7 +10,7 @@
       "defaultSize": 500000,
       "sizeLabel": "sales",
       "levels": [
-        { "title": "String keys: $\"{store}-{product}\" on every sale", "file": "level1", "complexity": "O(n), 1 string + 2 hashes per sale" },
+        { "title": "String keys: $\"{store}-{product}\" on every sale", "file": "level1", "complexity": "O(n), 1 string/sale" },
         { "title": "A ValueTuple key, and one lookup instead of two", "file": "level2", "complexity": "O(n), no allocations" },
         { "title": "Pack both IDs into a single int key", "file": "level3", "complexity": "O(n), trivial hash" },
         { "title": "Dense IDs: a flat array indexed by store × width + product", "file": "level4", "complexity": "O(n), no hashing" }
@@ -21,7 +21,7 @@
       "defaultSize": 500000,
       "sizeLabel": "sales",
       "levels": [
-        { "title": "Template-string keys in a Map", "file": "level1", "complexity": "O(n), 1 string per sale" },
+        { "title": "Template-string keys in a Map", "file": "level1", "complexity": "O(n), 1 string/sale" },
         { "title": "One number per pair: store × width + product", "file": "level2", "complexity": "O(n), no strings" },
         { "title": "Dense IDs: an Int32Array instead of a Map", "file": "level3", "complexity": "O(n), no hashing" }
       ]

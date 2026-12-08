@@ -24,8 +24,8 @@ function createRandom(seed) {
   };
 }
 
-// size = number of orders in the cache, spread over three years. The dashboard has 42 tiles,
-// and none of them looks back further than 12 months.
+// size = number of orders in the cache, spread over three years. The overview page shows
+// 9 dashboards of 36 tiles (324 tiles), and none of them looks back further than 12 months.
 // Each order, the way the API hands it back: { id, orderNumber, customerName, region, status,
 // createdAt (a Date), shippedAt, amountCents, taxCents, currency, shippingCity, itemCount }.
 // Money is kept in integer cents, so sums are exact.
@@ -92,13 +92,20 @@ function buildTiles() {
     monthCount: (today.getUTCFullYear() - from.getUTCFullYear()) * 12 + today.getUTCMonth() - from.getUTCMonth(),
   });
 
+  // One dashboard per regional manager plus one for the VP of sales (all regions): 9 dashboards.
+  // Each has 36 tiles: every status (and "all orders") over 6 periods. 324 tiles in total.
   const tiles = [];
-  for (const region of REGIONS) tiles.push(tile(`${region}: shipped, last 30 days`, region, "shipped", daysAgo(30), false));
-  for (const region of REGIONS) tiles.push(tile(`${region}: shipped by month, last 12 months`, region, "shipped", monthsAgo(12), true));
-  for (const status of STATUSES) tiles.push(tile(`All regions: ${status}, last 12 months`, null, status, monthsAgo(12), false));
-  for (const region of REGIONS) tiles.push(tile(`${region}: refunded, last 90 days`, region, "refunded", daysAgo(90), false));
-  for (const status of STATUSES) tiles.push(tile(`All regions: ${status} by month, last 12 months`, null, status, monthsAgo(12), true));
-  for (const region of REGIONS) tiles.push(tile(`${region}: all orders, last 7 days`, region, null, daysAgo(7), false));
+  for (const region of [...REGIONS, null]) {
+    for (const status of [null, ...STATUSES]) {
+      const name = `${region ?? "All regions"}: ${status ?? "all orders"}`;
+      tiles.push(tile(`${name}, last 7 days`, region, status, daysAgo(7), false));
+      tiles.push(tile(`${name}, last 30 days`, region, status, daysAgo(30), false));
+      tiles.push(tile(`${name}, last 90 days`, region, status, daysAgo(90), false));
+      tiles.push(tile(`${name}, last 180 days`, region, status, daysAgo(180), false));
+      tiles.push(tile(`${name}, last 12 months`, region, status, monthsAgo(12), false));
+      tiles.push(tile(`${name}, by month`, region, status, monthsAgo(12), true));
+    }
+  }
   return tiles;
 }
 

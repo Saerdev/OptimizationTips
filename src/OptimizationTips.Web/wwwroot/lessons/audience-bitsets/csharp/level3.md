@@ -15,7 +15,7 @@ foreach (int userId in data.Segments[s].UserIds)
 | Level 2 | hash, find bucket, compare | about 16 bytes per member, 2.6 MB |
 | Level 3 | one array read | 1 byte per *user*, 800 KB |
 
-The arrays are also smaller, so more of them stays in the CPU cache while we jump around.
+The arrays are also smaller, so more of them stays in the CPU cache while we jump around. The work is the same shape as level 2, plus clearing one array slot per user (*u*) for each segment: **O(u + s + c·m)**, with a much smaller constant.
 
 ### Why not sorted arrays?
 

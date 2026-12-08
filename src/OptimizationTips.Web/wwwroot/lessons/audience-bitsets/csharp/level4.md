@@ -25,7 +25,7 @@ So a campaign becomes: copy the first segment's words, `&` in each other segment
 
 The inner loops are straight lines over arrays, in order: no hashing, no `if` per user, nothing the CPU has to guess. And the cost no longer depends on how big the segments are. "Has the mobile app" (30,000 users) costs exactly the same as "Beta tester" (500): 782 words.
 
-Building the bitsets is the same 163,000 writes as level 3, into 8× less memory. Natively, the whole job (building the bitsets *and* all 400 campaigns) takes about as long as level 1 spends on a single campaign. Press **Benchmark** to compare all four.
+Building the bitsets is the same 163,000 writes as level 3, into 8× less memory. Each campaign now costs *u*/64 words per segment, whatever the segment sizes: **O(s + c·u/64)**. Natively, the whole job (building the bitsets *and* all 1,200 campaigns) takes about as long as level 1 spends on two campaigns. Press **Benchmark** to compare all four.
 
 ### Know when this trick is wrong
 

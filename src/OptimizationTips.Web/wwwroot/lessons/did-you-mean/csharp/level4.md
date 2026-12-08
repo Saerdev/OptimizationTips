@@ -22,20 +22,20 @@ So each edit changes at most **2 bits**, which means *bits that differ ≤ 2 × 
 
 `BitOperations.PopCount` is a single CPU instruction. The masks for the catalog are computed once per call, in the same pass that groups by length.
 
-It's a **lower bound**, so it's never wrong: it can let a hopeless term through (anagrams have identical masks), but it can never reject a term that would have qualified. And it's a very good filter on real words: of the 129,000 terms the length groups let through, only about **5,000 (under 4%)** survive the mask check and get a table.
+It's a **lower bound**, so it's never wrong: it can let a hopeless term through (anagrams have identical masks), but it can never reject a term that would have qualified. And it's a very good filter on real words: of the 342,000 terms the length groups let through, only about **8,600 (2.5%)** survive the mask check and get a table.
 
 | | Tables started | Cells filled |
 |---|---|---|
-| Level 1 | 400,000 | ≈ 38,000,000 |
-| Level 2 | 156,000 | ≈ 12,600,000 |
-| Level 3 | 141,000 | ≈ 1,800,000 |
-| Level 4 | 5,000 | ≈ 81,000 |
+| Level 1 | 1,000,000 | ≈ 104,000,000 |
+| Level 2 | 409,000 | ≈ 38,000,000 |
+| Level 3 | 373,000 | ≈ 4,800,000 |
+| Level 4 | 8,600 | ≈ 142,000 |
 
-The banded table is level 3's, unchanged. Level 4 just calls it almost 30 times less often.
+The banded table is level 3's, unchanged. Level 4 just calls it over 40 times less often. Every term still costs a mask check, so the whole search is **O(q·n + q·m·k·a)**, where m is the number of terms that survive the cheap checks: under a hundred per query instead of thousands.
 
 ### Know when this isn't enough
 
-This is still a loop over the catalog for every query: **O(n)** per search, with a very small constant. That's fine for a catalog of tens of thousands of terms. At millions of terms, or thousands of searches per second, you want an index built once that only ever looks at plausible candidates:
+This is still a loop over the catalog for every query: **O(n)** per search, with a very small constant. That's fine at 10,000 terms, and still well under a millisecond per search at ten times that. At millions of terms, or thousands of searches per second, you want an index built once that only ever looks at plausible candidates:
 
 - **BK-tree:** a tree keyed by edit distance; the triangle inequality lets a search skip whole subtrees.
 - **SymSpell:** precompute every "term with up to 2 letters deleted" into a hash table, then look up the query's deletions. Extremely fast lookups, at the cost of a big index.

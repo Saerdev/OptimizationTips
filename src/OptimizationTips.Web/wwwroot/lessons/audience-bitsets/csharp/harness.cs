@@ -33,7 +33,7 @@ public static class Harness
         ("Beta tester", 10),
     ];
 
-    public const int CampaignCount = 400;
+    public const int CampaignCount = 1200;
 
     // size = number of users. User IDs run 1..size. Each campaign ANDs 2 to 4 segments.
     public static AudienceData Setup(int size)

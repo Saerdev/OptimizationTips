@@ -9,61 +9,55 @@ function buildDashboard(orders, tiles) {
   }
   const windowDays = windowEnd - windowStart;
 
-  // 1. Same single pass as level 3, plus a count of orders per day of the window.
-  const n = orders.length;
-  const region = new Uint8Array(n);
-  const status = new Uint8Array(n);
-  const day = new Int32Array(n);                    // relative to windowStart this time
-  const cents = new Int32Array(n);
+  // 1. One pass over the objects, adding every order straight into a small table:
+  //    totals[region][status] is a Float64Array of cents per day (slot d + 1 holds day d).
   const regionCodes = new Map();
   const statusCodes = new Map();
-  const dayStart = new Int32Array(windowDays + 1);  // will become: rows of day k are dayStart[k] .. dayStart[k + 1]
-  let rows = 0;
-
-  for (let i = 0; i < n; i++) {
+  const totals = [];
+  for (let i = 0; i < orders.length; i++) {
     const o = orders[i];
     const d = dayNumber(o.createdAt) - windowStart;
     if (d < 0 || d >= windowDays) continue;
 
-    region[rows] = codeFor(regionCodes, o.region);
-    status[rows] = codeFor(statusCodes, o.status);
-    day[rows] = d;
-    cents[rows] = o.amountCents;
-    rows++;
-    dayStart[d + 1]++;
+    const r = codeFor(regionCodes, o.region);
+    const s = codeFor(statusCodes, o.status);
+    const byStatus = totals[r] ?? (totals[r] = []);
+    const cents = byStatus[s] ?? (byStatus[s] = new Float64Array(windowDays + 1));
+    cents[d + 1] += o.amountCents;
   }
 
-  // 2. Sort the rows by day with a counting sort: turn the counts into start positions,
-  //    then copy every row into the next free slot of its day. Two linear passes, no comparisons.
-  for (let k = 1; k <= windowDays; k++) dayStart[k] += dayStart[k - 1];
-
-  const next = dayStart.slice(0, windowDays);
-  const sortedRegion = new Uint8Array(rows);
-  const sortedStatus = new Uint8Array(rows);
-  const sortedCents = new Int32Array(rows);
-  for (let i = 0; i < rows; i++) {
-    const row = next[day[i]]++;
-    sortedRegion[row] = region[i];
-    sortedStatus[row] = status[i];
-    sortedCents[row] = cents[i];
+  // 2. Prefix sums over the days: afterwards, slot k holds the total of days 0 .. k-1.
+  //    So the total for days [from, to) is cents[to] - cents[from]: two reads, whatever the range.
+  for (const byStatus of totals) {
+    for (const cents of byStatus) {
+      if (!cents) continue;
+      for (let k = 1; k <= windowDays; k++) cents[k] += cents[k - 1];
+    }
   }
 
-  // 3. A date range is now one contiguous block of rows: no date test per row at all.
+  // 3. Every tile is now a handful of subtractions. The orders are never touched again.
   return tiles.map((tile) => {
-    // -1 = any; 256 = a value with no orders at all, which matches nothing.
-    const wantRegion = tile.region === null ? -1 : (regionCodes.get(tile.region) ?? 256);
-    const wantStatus = tile.status === null ? -1 : (statusCodes.get(tile.status) ?? 256);
+    // Which regions and statuses to add up: one of each, or all of them. (-1 = a value with no orders.)
+    const regions = tile.region === null ? [...regionCodes.values()] : [regionCodes.get(tile.region) ?? -1];
+    const statuses = tile.status === null ? [...statusCodes.values()] : [statusCodes.get(tile.status) ?? -1];
 
-    const sumDays = (from, to) => sumRows(
-      sortedRegion, sortedStatus, sortedCents,
-      dayStart[dayNumber(from) - windowStart], dayStart[dayNumber(to) - windowStart],
-      wantRegion, wantStatus);
+    const sumDays = (from, to) => {
+      const fromSlot = dayNumber(from) - windowStart;
+      const toSlot = dayNumber(to) - windowStart;
+      let sum = 0;
+      for (const r of regions) {
+        for (const s of statuses) {
+          const cents = totals[r]?.[s];
+          if (cents) sum += cents[toSlot] - cents[fromSlot];
+        }
+      }
+      return sum;
+    };
 
     if (!tile.byMonth) {
       return { title: tile.title, totalCents: sumDays(tile.from, tile.to), monthsCents: [] };
     }
 
-    // Monthly bars: each month is its own block of rows, so there's no month lookup per row either.
     const year = tile.from.getUTCFullYear();
     const month = tile.from.getUTCMonth();
     const monthsCents = new Array(tile.monthCount).fill(0);
@@ -76,16 +70,6 @@ function buildDashboard(orders, tiles) {
     }
     return { title: tile.title, totalCents, monthsCents };
   });
-}
-
-function sumRows(region, status, cents, first, last, wantRegion, wantStatus) {
-  let sum = 0;
-  for (let i = first; i < last; i++) {
-    if ((wantRegion < 0 || region[i] === wantRegion) && (wantStatus < 0 || status[i] === wantStatus)) {
-      sum += cents[i];
-    }
-  }
-  return sum;
 }
 
 // Each distinct string gets the next small number: 0, 1, 2, ...

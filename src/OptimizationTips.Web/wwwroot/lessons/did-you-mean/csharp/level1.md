@@ -26,17 +26,17 @@ It's correct, and for a single pair of words it's fast. The trouble is how many 
 
 ### What one search costs
 
-At the default size the batch is 100 queries × 4,000 terms = **400,000 pairs**. The terms average about 9 letters, so each table has about 95 cells:
+At the default size the batch is 100 queries × 10,000 terms = **1,000,000 pairs**. The terms average about 9 letters, so each table has about 105 cells:
 
-400,000 pairs × ~95 cells ≈ **38 million** cell calculations
+1,000,000 pairs × ~105 cells ≈ **104 million** cell calculations
 
 And every pair also:
 
-- **allocates a new `int[a + 1, b + 1]`**, about 400 bytes. That's about **160 MB of garbage** per batch, all of it dead a microsecond later, and the garbage collector has to keep up.
+- **allocates a new `int[a + 1, b + 1]`**, about 450 bytes. That's about **450 MB of garbage** per batch, all of it dead a microsecond later, and the garbage collector has to keep up.
 - **indexes a 2D array**, which costs a multiply and two bounds checks per access (four accesses per cell).
 - **allocates an anonymous object** and makes two delegate calls in the LINQ pipeline, for a term that's thrown away by `Where` more than 99.9% of the time.
 
-The `OrderBy` itself is cheap here: only a handful of terms survive the `Where`. The cost is everything that happens before it, for every term. That's **O(q × n × a × b)**: queries × terms × the size of each table.
+The `OrderBy` itself is cheap here: only a handful of terms survive the `Where`. The cost is everything that happens before it, for every term. That's **O(q·n·a·b)**: q queries × n terms × an a-by-b table for every pair.
 
 ### The real waste
 

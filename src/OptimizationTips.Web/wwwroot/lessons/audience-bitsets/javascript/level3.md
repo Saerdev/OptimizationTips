@@ -11,13 +11,13 @@ for (const userId of segment.userIds) flags[userId] = 1;
 
 | | One membership check | Memory for 16 segments |
 |---|---|---|
-| Level 2 | hash, find the slot, compare | several MB of `Set` entries |
-| Level 3 | one typed-array read | 1 byte per *user*, 1.6 MB |
+| Level 2 | hash, find the slot, compare | many MB of `Set` entries |
+| Level 3 | one typed-array read | 1 byte per *user*, 4.8 MB |
 
-A `Uint8Array` starts zero-filled and never holds anything but small integers, so the engine can read it with a single machine instruction. It's also small enough that more of it stays in the CPU cache while we jump around.
+A `Uint8Array` starts zero-filled and never holds anything but small integers, so the engine can read it with a single machine instruction. It's also much smaller, so more of it stays in the CPU cache while we jump around. The work is the same shape as level 2, plus one zeroed slot per user (*u*) for each segment: **O(u + s + c·m)**, with a much smaller constant.
 
 Sorting the campaign's segment indexes uses `slice()` first: `sort()` works in place, and the harness's data shouldn't change under the next run.
 
 ### What's still wasted
 
-Each flag is a whole byte that stores one bit of information, and we still look at users **one at a time**: about 6,500 per campaign, each with a branch the CPU can't predict. The next level fixes both at once.
+Each flag is a whole byte that stores one bit of information, and we still look at users **one at a time**: about 21,000 per campaign, each with a branch the CPU can't predict. The next level fixes both at once.

@@ -1,11 +1,11 @@
 ## Takeaways
 
 - **Set operations build sets.** `Intersect`, `Except`, `Union` and `Distinct` (and `filter` through a `new Set` in JavaScript) hash one whole side every time they run. Inside a loop over campaigns, requests or rows, that's an index rebuilt per query.
-- **Build the index once, query it many times.** The segments don't change between campaigns, so their sets shouldn't either. Building all 16 sets once costs about as much as eight campaigns' worth of rebuilding; the other 392 campaigns get them for free.
+- **Build the index once, query it many times.** The segments don't change between campaigns, so their sets shouldn't either. Building all 16 sets once costs about as much as eight campaigns' worth of rebuilding; the other 1,192 campaigns get them for free.
 - **Walk the smallest set, probe the others.** An intersection can't be bigger than its smallest input, so that's the only one you need to iterate. With segments from 1% to 60% of users, this alone skips most of the work.
 - **Dense, bounded IDs are array indexes.** When IDs run from 1 to roughly the number of users, a `bool[]` (or `Uint8Array`) answers "is user X in this segment?" with one memory read and no hashing.
 - **A bitset is that array with one bit per user.** 100,000 users fit in 12.5 KB per segment. AND-ing two segments handles 64 users per instruction (32 in JavaScript), and `BitOperations.PopCount` counts them. The cost per campaign depends on the number of users, not the size of the segments, and it's tiny.
-- **Know the build cost.** Every level after the first spends time up front: sets, arrays, bitsets. That pays off because there are 400 campaigns over the same 16 segments. One campaign over freshly loaded segments is a different trade-off; measure before building indexes for a single query.
+- **Know the build cost.** Every level after the first spends time up front: sets, arrays, bitsets. That pays off because there are 1,200 campaigns over the same 16 segments. One campaign over freshly loaded segments is a different trade-off; measure before building indexes for a single query.
 
 ### When *not* to use a bitset
 

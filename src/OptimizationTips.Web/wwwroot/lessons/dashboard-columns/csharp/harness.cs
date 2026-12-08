@@ -49,8 +49,8 @@ public static class Dashboard
 
 public static class Harness
 {
-    // size = number of orders in the cache, spread over three years. The dashboard has 42 tiles,
-    // and none of them looks back further than 12 months.
+    // size = number of orders in the cache, spread over three years. The overview page shows
+    // 9 dashboards of 36 tiles (324 tiles), and none of them looks back further than 12 months.
     public static Input Setup(int size)
     {
         var random = new Random(42);
@@ -101,25 +101,28 @@ public static class Harness
         return new Input([.. byId], BuildTiles());
     }
 
+    // One dashboard per regional manager plus one for the VP of sales (all regions): 9 dashboards.
+    // Each has 36 tiles: every status (and "all orders") over 6 periods. 324 tiles in total.
     static List<Tile> BuildTiles()
     {
         var today = Dashboard.Today;
         var tiles = new List<Tile>();
-        var statuses = Enum.GetValues<OrderStatus>();
+        var statuses = new List<OrderStatus?> { null };
+        foreach (var status in Enum.GetValues<OrderStatus>()) statuses.Add(status);
 
-        foreach (var region in Dashboard.Regions)
-            tiles.Add(new Tile($"{region}: shipped, last 30 days", region, OrderStatus.Shipped, today.AddDays(-30), today, false));
-        foreach (var region in Dashboard.Regions)
-            tiles.Add(new Tile($"{region}: shipped by month, last 12 months", region, OrderStatus.Shipped, today.AddMonths(-12), today, true));
-        foreach (var status in statuses)
-            tiles.Add(new Tile($"All regions: {status}, last 12 months", null, status, today.AddMonths(-12), today, false));
-        foreach (var region in Dashboard.Regions)
-            tiles.Add(new Tile($"{region}: refunded, last 90 days", region, OrderStatus.Refunded, today.AddDays(-90), today, false));
-        foreach (var status in statuses)
-            tiles.Add(new Tile($"All regions: {status} by month, last 12 months", null, status, today.AddMonths(-12), today, true));
-        foreach (var region in Dashboard.Regions)
-            tiles.Add(new Tile($"{region}: all orders, last 7 days", region, null, today.AddDays(-7), today, false));
-
+        foreach (var region in Dashboard.Regions.Append(null))
+        {
+            foreach (var status in statuses)
+            {
+                string name = $"{region ?? "All regions"}: {status?.ToString() ?? "all orders"}";
+                tiles.Add(new Tile($"{name}, last 7 days", region, status, today.AddDays(-7), today, false));
+                tiles.Add(new Tile($"{name}, last 30 days", region, status, today.AddDays(-30), today, false));
+                tiles.Add(new Tile($"{name}, last 90 days", region, status, today.AddDays(-90), today, false));
+                tiles.Add(new Tile($"{name}, last 180 days", region, status, today.AddDays(-180), today, false));
+                tiles.Add(new Tile($"{name}, last 12 months", region, status, today.AddMonths(-12), today, false));
+                tiles.Add(new Tile($"{name}, by month", region, status, today.AddMonths(-12), today, true));
+            }
+        }
         return tiles;
     }
 

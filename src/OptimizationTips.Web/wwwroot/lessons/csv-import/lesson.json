@@ -3,17 +3,17 @@
   "title": "Splitting a payments CSV into millions of strings",
   "summary": "Split() turns every row into a handful of short-lived objects for the GC to clean up. Slice the text in place, parse money straight into integer cents, and read each character once.",
   "category": "Memory & allocation",
-  "difficulty": "Advanced",
+  "difficulty": "Intermediate",
   "variants": {
     "csharp": {
       "sizes": [50000, 150000, 600000],
       "defaultSize": 150000,
       "sizeLabel": "rows",
       "levels": [
-        { "title": "Split, Split again, decimal.Parse, then GroupBy", "file": "level1", "complexity": "O(n), ~8 allocations per row" },
-        { "title": "Spans: slice lines and fields in place, total as you go", "file": "level2", "complexity": "O(n), no allocations per row" },
-        { "title": "Amounts straight into cents, currencies into array slots", "file": "level3", "complexity": "O(n), no decimal, no hashing" },
-        { "title": "One forward pass: read every character once", "file": "level4", "complexity": "O(n), no searching" }
+        { "title": "Split, Split again, decimal.Parse, then GroupBy", "file": "level1", "complexity": "O(n), 8 allocs/row" },
+        { "title": "Spans: slice lines and fields in place, total as you go", "file": "level2", "complexity": "O(n), 0 allocs/row" },
+        { "title": "Amounts straight into cents, currencies into array slots", "file": "level3", "complexity": "O(n), no decimal" },
+        { "title": "One forward pass: read every character once", "file": "level4", "complexity": "O(n), one pass" }
       ]
     },
     "javascript": {
@@ -21,9 +21,9 @@
       "defaultSize": 600000,
       "sizeLabel": "rows",
       "levels": [
-        { "title": "Rows as objects keyed by the header, then Map.groupBy", "file": "level1", "complexity": "O(n), ~16 allocations per row" },
-        { "title": "indexOf and slice: no arrays, no row objects", "file": "level2", "complexity": "O(n), no arrays or objects per row" },
-        { "title": "charCodeAt: amounts into cents, currencies into array slots", "file": "level3", "complexity": "O(n), no allocations" }
+        { "title": "Rows as objects keyed by the header, then Map.groupBy", "file": "level1", "complexity": "O(n), 16 allocs/row" },
+        { "title": "indexOf and slice: no arrays, no row objects", "file": "level2", "complexity": "O(n), no arrays" },
+        { "title": "charCodeAt: amounts into cents, currencies into array slots", "file": "level3", "complexity": "O(n), 0 allocs" }
       ]
     }
   }

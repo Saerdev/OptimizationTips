@@ -6,25 +6,25 @@
   "difficulty": "Advanced",
   "variants": {
     "csharp": {
-      "sizes": [1000, 4000, 20000],
-      "defaultSize": 4000,
+      "sizes": [2000, 10000, 20000],
+      "defaultSize": 10000,
       "sizeLabel": "catalog terms",
       "levels": [
-        { "title": "A full matrix for every pair, then OrderBy to pick the best", "file": "level1", "complexity": "O(q × n × a × b), 1 matrix per pair" },
-        { "title": "Skip by length, reuse two rows, keep the best in a loop", "file": "level2", "complexity": "O(q × n × a × b), no allocations" },
-        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q × n × k × a)" },
-        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q × n × k × a), most terms rejected in O(1)" }
+        { "title": "A full matrix for every pair, then OrderBy to pick the best", "file": "level1", "complexity": "O(q·n·a·b)" },
+        { "title": "Skip by length, reuse two rows, keep the best in a loop", "file": "level2", "complexity": "O(q·n·a·b)" },
+        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q·n·k·a)" },
+        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q·n + q·m·k·a)" }
       ]
     },
     "javascript": {
-      "sizes": [4000, 20000, 40000],
-      "defaultSize": 20000,
+      "sizes": [10000, 40000, 80000],
+      "defaultSize": 80000,
       "sizeLabel": "catalog terms",
       "levels": [
-        { "title": "A full matrix for every pair, then sort to pick the best", "file": "level1", "complexity": "O(q × n × a × b), 1 matrix per pair" },
-        { "title": "Skip by length, reuse two Int32Array rows, keep the best in a loop", "file": "level2", "complexity": "O(q × n × a × b), no allocations" },
-        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q × n × k × a)" },
-        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q × n × k × a), most terms rejected in O(1)" }
+        { "title": "A full matrix for every pair, then sort to pick the best", "file": "level1", "complexity": "O(q·n·a·b)" },
+        { "title": "Skip by length, reuse two Int32Array rows, keep the best in a loop", "file": "level2", "complexity": "O(q·n·a·b)" },
+        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q·n·k·a)" },
+        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q·n + q·m·k·a)" }
       ]
     }
   }

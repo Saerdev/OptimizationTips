@@ -12,65 +12,60 @@ public static class Solution
             windowEnd = Math.Max(windowEnd, DayNumber(tile.To));
         }
         int windowDays = windowEnd - windowStart;
+        int statusCount = Enum.GetValues<OrderStatus>().Length;
 
-        // 1. Same single pass as level 3, plus a count of orders per day of the window.
-        var span = CollectionsMarshal.AsSpan(orders);
-        var region = new byte[span.Length];
-        var status = new byte[span.Length];
-        var day = new int[span.Length];         // relative to windowStart this time
-        var cents = new long[span.Length];
+        // 1. One pass over the objects, adding every order straight into a small table:
+        //    cents per (region, day, status). For each region, slot (day + 1) * statusCount + status.
         var regionCodes = new Dictionary<string, int>();
-        var dayStart = new int[windowDays + 1]; // will become: rows of day k are dayStart[k] .. dayStart[k + 1]
-        int rows = 0;
-
-        for (int i = 0; i < span.Length; i++)
+        var totals = new List<long[]>(); // one array per region code
+        foreach (var o in CollectionsMarshal.AsSpan(orders))
         {
-            var o = span[i];
             int d = DayNumber(o.CreatedAt) - windowStart;
             if ((uint)d >= (uint)windowDays) continue;
 
             if (!regionCodes.TryGetValue(o.Region, out int code))
             {
-                code = regionCodes.Count; // fine for up to 256 regions
+                code = regionCodes.Count;
                 regionCodes.Add(o.Region, code);
+                totals.Add(new long[(windowDays + 1) * statusCount]);
             }
-            region[rows] = (byte)code;
-            status[rows] = (byte)o.Status;
-            day[rows] = d;
-            cents[rows] = (long)(o.Amount * 100);
-            rows++;
-            dayStart[d + 1]++;
+            totals[code][(d + 1) * statusCount + (int)o.Status] += (long)(o.Amount * 100);
         }
 
-        // 2. Sort the rows by day with a counting sort: turn the counts into start positions,
-        //    then copy every row into the next free slot of its day. Two linear passes, no comparisons.
-        for (int k = 1; k <= windowDays; k++)
-            dayStart[k] += dayStart[k - 1];
-
-        var next = dayStart[..windowDays];
-        var sortedRegion = new byte[rows];
-        var sortedStatus = new byte[rows];
-        var sortedCents = new long[rows];
-        for (int i = 0; i < rows; i++)
+        // 2. Prefix sums over the days: afterwards, slot k holds the total of days 0 .. k-1.
+        //    So the total for days [from, to) is slot[to] - slot[from]: two reads, whatever the range.
+        foreach (var cents in totals)
         {
-            int row = next[day[i]]++;
-            sortedRegion[row] = region[i];
-            sortedStatus[row] = status[i];
-            sortedCents[row] = cents[i];
+            for (int i = statusCount; i < cents.Length; i++)
+                cents[i] += cents[i - statusCount];
         }
 
-        // 3. A date range is now one contiguous block of rows: no date test per row at all.
+        // 3. Every tile is now a handful of subtractions. The orders are never touched again.
         foreach (var tile in tiles)
         {
-            int wantRegion = tile.Region == null ? -1
-                : regionCodes.TryGetValue(tile.Region, out int code) ? code
-                : 256; // a region with no orders: matches nothing
-            int wantStatus = tile.Status is OrderStatus s ? (int)s : -1;
+            // Which regions and statuses to add up: one of each, or all of them.
+            int firstRegion = 0, lastRegion = totals.Count;
+            if (tile.Region != null)
+            {
+                if (regionCodes.TryGetValue(tile.Region, out int code)) (firstRegion, lastRegion) = (code, code + 1);
+                else lastRegion = 0; // a region with no orders
+            }
+            int firstStatus = 0, lastStatus = statusCount;
+            if (tile.Status is OrderStatus s) (firstStatus, lastStatus) = ((int)s, (int)s + 1);
 
-            long SumDays(DateTime from, DateTime to) => SumRows(
-                sortedRegion, sortedStatus, sortedCents,
-                dayStart[DayNumber(from) - windowStart], dayStart[DayNumber(to) - windowStart],
-                wantRegion, wantStatus);
+            long SumDays(DateTime from, DateTime to)
+            {
+                int fromSlot = (DayNumber(from) - windowStart) * statusCount;
+                int toSlot = (DayNumber(to) - windowStart) * statusCount;
+                long sum = 0;
+                for (int r = firstRegion; r < lastRegion; r++)
+                {
+                    var cents = totals[r];
+                    for (int st = firstStatus; st < lastStatus; st++)
+                        sum += cents[toSlot + st] - cents[fromSlot + st];
+                }
+                return sum;
+            }
 
             if (!tile.ByMonth)
             {
@@ -78,7 +73,6 @@ public static class Solution
                 continue;
             }
 
-            // Monthly bars: each month is its own block of rows, so there's no month lookup per row either.
             var months = new decimal[tile.MonthCount];
             long total = 0;
             for (int m = 0; m < months.Length; m++)
@@ -90,17 +84,6 @@ public static class Solution
             results.Add(new TileResult(tile.Title, total / 100m, months));
         }
         return results;
-    }
-
-    static long SumRows(byte[] region, byte[] status, long[] cents, int first, int last, int wantRegion, int wantStatus)
-    {
-        long sum = 0;
-        for (int i = first; i < last; i++)
-        {
-            if ((wantRegion < 0 || region[i] == wantRegion) && (wantStatus < 0 || status[i] == wantStatus))
-                sum += cents[i];
-        }
-        return sum;
     }
 
     // Tiles start and end at midnight, so comparing whole days gives the same answer as comparing DateTimes.

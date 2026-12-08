@@ -1,0 +1,31 @@
+{
+  "id": "nearest-driver",
+  "title": "Sorting every driver to find the nearest one",
+  "summary": "Sorting the whole fleet by distance for every ride request does a mountain of trigonometry to find one minimum. Keep the best so far, prune with safe lower bounds, then let a spatial grid skip almost every driver.",
+  "category": "Algorithms",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [50, 500, 1000],
+      "defaultSize": 500,
+      "sizeLabel": "ride requests",
+      "levels": [
+        { "title": "Sort every driver by distance, take the first", "file": "level1", "complexity": "O(r·d log d)" },
+        { "title": "One pass, keep the closest so far", "file": "level2", "complexity": "O(r·d)" },
+        { "title": "Sort by latitude once, stop when the gap is too big", "file": "level3", "complexity": "O(d log d + r·s)" },
+        { "title": "A 500 m grid: search outwards ring by ring", "file": "level4", "complexity": "O(d + r·k)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [100, 1500, 2500],
+      "defaultSize": 1500,
+      "sizeLabel": "ride requests",
+      "levels": [
+        { "title": "Sort every driver by distance, take the first", "file": "level1", "complexity": "O(r·d log d)" },
+        { "title": "One pass, keep the closest so far", "file": "level2", "complexity": "O(r·d)" },
+        { "title": "Sort by latitude once, stop when the gap is too big", "file": "level3", "complexity": "O(d log d + r·s)" },
+        { "title": "A 500 m grid: search outwards ring by ring", "file": "level4", "complexity": "O(d + r·k)" }
+      ]
+    }
+  }
+}

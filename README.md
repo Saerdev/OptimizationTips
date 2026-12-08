@@ -109,12 +109,13 @@ The home page groups lessons by `difficulty` (Beginner, Intermediate, then Advan
 | Checking every pair for overlapping bookings | C#, JS | `Any`/`some` over all bookings → group by room first → sort each room and sweep |
 | Gluing IDs into string keys | C#, JS | `$"{store}-{product}"` keys → tuple key, one lookup → packed `int` key → flat array |
 | Re-adding up the org chart for every manager | C#, JS | `Where` + recursion per employee → reports lookup → memoized totals → one bottom-up pass over arrays |
+| Splitting a payments CSV into millions of strings | C#, JS | `Split` + `decimal.Parse` + `GroupBy` → spans, no allocations → amounts straight into cents → one forward pass over the characters |
 
 **Advanced**
 
 | Lesson | Languages | Levels |
 |---|---|---|
-| Every dashboard tile re-scans a list of fat objects | C#, JS | LINQ query per tile → plain loop → copy into columns (struct of arrays, integer cents) once → sort by day, scan only each tile's range |
+| Every dashboard tile re-scans a list of fat objects | C#, JS | LINQ query per tile → plain loop → copy into columns (struct of arrays, integer cents) once → daily totals with prefix sums, a few lookups per tile |
 | Intersecting user segments one hash set at a time | C#, JS | `Intersect` per campaign → a `HashSet` per segment, built once → dense-ID `bool[]` → bitsets, AND 64 users at a time |
-| Splitting a payments CSV into millions of strings | C#, JS | `Split` + `decimal.Parse` + `GroupBy` → spans, no allocations → amounts straight into cents → one forward pass over the characters |
 | "Did you mean…?" against the whole catalog | C#, JS | full Levenshtein matrix per pair → two reused rows → banded DP with early exit → group by length, letter-mask pre-filter |
+| Sorting every driver to find the nearest one | C#, JS | sort all drivers by haversine distance → one pass keeping the minimum → latitude-sorted strip with a safe cut-off → 500 m grid searched ring by ring |

@@ -12,8 +12,9 @@
   "overlapping-bookings",
   "composite-keys",
   "org-chart-rollups",
+  "csv-import",
   "dashboard-columns",
   "audience-bitsets",
-  "csv-import",
-  "did-you-mean"
+  "did-you-mean",
+  "nearest-driver"
 ]

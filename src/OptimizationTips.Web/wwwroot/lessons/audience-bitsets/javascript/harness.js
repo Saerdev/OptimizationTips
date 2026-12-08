@@ -32,7 +32,7 @@ const SEGMENT_DEFINITIONS = [
   ["Beta tester", 10],
 ];
 
-const CAMPAIGN_COUNT = 400;
+const CAMPAIGN_COUNT = 1200;
 
 // size = number of users. User ids run 1..size. Each campaign ANDs 2 to 4 segments.
 // Returns { userCount, segments, campaigns }:

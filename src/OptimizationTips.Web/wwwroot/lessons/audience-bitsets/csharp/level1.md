@@ -13,12 +13,12 @@ Chaining a third segment builds a third set and walks the result of the second s
 
 ### Adding it up
 
-At the default size, a campaign ANDs 3 segments on average, and the segments it builds sets for hold about 20,000 users between them. Across 400 campaigns that's:
+At the default size, a campaign ANDs 3 segments on average, and the segments it builds sets for hold about 20,000 users between them. Across 1,200 campaigns that's:
 
-- **8 million** hash-set inserts (about 16 bytes each, so roughly 130 MB of sets allocated and thrown away), and
-- **4.9 million** lookups as the first list is walked,
+- **24 million** hash-set inserts (about 16 bytes each, so roughly 390 MB of sets allocated and thrown away), and
+- **14 million** lookups as the first list is walked,
 
-for 16 segments that never change. And it walks whichever segment happens to be listed *first*. If that's "Has the mobile app" (60% of users), it checks 30,000 IDs even when the next segment is "Beta tester" with 500. That's **O(campaigns × segment sizes)**, with a big constant for the hashing.
+for 16 segments that never change. And it walks whichever segment happens to be listed *first*. If that's "Has the mobile app" (60% of users), it checks 30,000 IDs even when the next segment is "Beta tester" with 500. With *c* campaigns and *s* user IDs across all the segment lists, every campaign hashes its own share of *s* again: **O(c·s)**, with a big constant for the hashing.
 
 > **Spot it in code review:** `Intersect`, `Except`, `Union`, `Distinct`, `ToHashSet()` or `Contains` on a list, inside a loop, over data that doesn't change between iterations.
 

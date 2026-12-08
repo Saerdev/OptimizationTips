@@ -27,17 +27,17 @@ It's correct, and for a single pair of words it's fast. The trouble is how many 
 
 ### What one search costs
 
-At the default size the batch is 100 queries × 20,000 terms = **2,000,000 pairs**. The terms average about 9 letters, so each table has about 100 cells:
+At the default size the batch is 100 queries × 80,000 terms = **8,000,000 pairs**. The terms average about 10 letters, so each table has about 120 cells:
 
-2,000,000 pairs × ~100 cells ≈ **200 million** cell calculations
+8,000,000 pairs × ~120 cells ≈ **980 million** cell calculations
 
 And every pair also:
 
-- **allocates a new table**: an outer array plus one `new Array(...).fill(0)` per row, about 12 arrays per pair. That's roughly **24 million short-lived arrays** per batch for the garbage collector to clean up.
+- **allocates a new table**: an outer array plus one `new Array(...).fill(0)` per row, about 12 arrays per pair. That's roughly **100 million short-lived arrays** per batch for the garbage collector to clean up.
 - **follows two pointers per cell read** (`d[i - 1]`, then `[j]`), into arrays scattered around the heap.
-- **creates a `{ term, distance }` object** in `map`, for every term, and `map` and `filter` build two 20,000-element arrays per query, almost all of which is thrown away.
+- **creates a `{ term, distance }` object** in `map`, for every term, and `map` and `filter` build two 80,000-element arrays per query, almost all of which is thrown away.
 
-The `sort` itself is cheap here: only a handful of terms survive the `filter`. The cost is everything that happens before it, for every term. That's **O(q × n × a × b)**: queries × terms × the size of each table.
+The `sort` itself is cheap here: only a handful of terms survive the `filter`. The cost is everything that happens before it, for every term. That's **O(q·n·a·b)**: q queries × n terms × an a-by-b table for every pair.
 
 A note on the comparator: it uses `<` and `>`, which compare strings by UTF-16 code unit, the same order as C#'s ordinal comparison. `localeCompare` would be slower and can order some strings differently depending on the user's locale.
 

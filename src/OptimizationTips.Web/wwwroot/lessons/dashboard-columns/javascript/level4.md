@@ -1,43 +1,41 @@
-### Sort the columns by day, so each tile reads only its dates
+### Add each order once into daily totals
 
-Every tile has a date range, and level 3 still tests every row's date to find it. If the rows were **in date order**, each range would be one contiguous block, and the tile could jump straight to it.
-
-The days in the window are a small, dense range (365 values), so sorting by day doesn't need `sort()` and a comparator. A **counting sort** does it in two linear passes:
-
-1. While copying (the same single pass over the objects as level 3), count the orders on each day: `dayStart[d + 1]++`.
-2. Add the counts up from left to right. Now `dayStart[k]` is the row where day `k` starts, and day `k`'s rows end where day `k + 1`'s begin.
-3. Copy every row into the next free slot of its day (`next[day]++`) in the sorted typed arrays.
-
-No comparisons, and no `day` column in the result: a row's position *is* its date.
-
-### Each tile is now a block of rows
+Look at what the tiles actually ask. Every one of them is "the sum of cents for *some regions*, *some statuses*, over *a range of days*". Nobody needs individual orders. So instead of copying the orders and scanning them 324 times, **add them up once**, into a small table:
 
 ```js
-const first = dayStart[fromDay - windowStart];
-const last = dayStart[toDay - windowStart];
-// sum the rows first..last that match the region and status
+totals[region][status][day + 1] += o.amountCents;
 ```
 
-- **No date test per row.** Every row in the block is in range by construction.
-- **Short tiles are short.** "Last 7 days" reads about 2,600 rows instead of 133,000. "Last 30 days" reads about 11,000.
-- **No month lookup.** A monthly tile sums one block per month, from the 1st of the month to the 1st of the next, so each bar is its own block.
+One `Float64Array` of daily totals per (region, status) pair, created the first time that pair shows up: 8 regions × 5 statuses × 366 days, about 14,600 numbers (**117 KB**), however many orders there are. Filling it is the same single pass over the objects as level 3, minus the arrays of rows. (A `Float64Array` holds whole numbers of cents exactly, up to 2⁵³.)
 
-| | Per refresh at 400,000 orders |
+### Prefix sums: any date range in two reads
+
+A tile for "last 90 days" would still have to add 90 daily totals. One more pass fixes that: turn each pair's daily totals into **running totals** (prefix sums), so slot `k` holds the sum of days `0 .. k-1`:
+
+```js
+for (let k = 1; k <= windowDays; k++) cents[k] += cents[k - 1];
+```
+
+Now the total for days `[from, to)` is `cents[to] - cents[from]`: **two reads, whatever the range**. A 7-day tile and a 12-month tile cost exactly the same.
+
+A tile adds that up over the pairs it covers: one pair for "North America, shipped", 8 × 5 = 40 pairs for the VP's "all regions, all orders". A monthly tile does it once per bar. Even the biggest tile is under a thousand array reads, and none of them touches an order.
+
+| | Per page load at 600,000 orders |
 |---|---|
-| Level 1 | 16.8M object visits through callbacks, 108 temporary arrays |
-| Level 2 | 16.8M object visits |
-| Level 3 | 400,000 object visits, then 42 × 133,000 rows of 10 bytes |
-| Level 4 | 400,000 object visits, a counting sort, then about 2.8M rows of 6 bytes |
+| Level 1 | 194M object visits through callbacks, 882 temporary arrays |
+| Level 2 | 194M object visits |
+| Level 3 | 600,000 object visits, then 324 × 200,000 rows of 10 bytes |
+| Level 4 | 600,000 object visits, then 324 tiles × a few lookups |
 
-The sort is cheap because it only moves small numbers that are already in typed arrays. It pays off for the same reason as the columns: it's done once and shared by 42 tiles.
+The work is now **O(n + t)**: the pass over the *n* orders is the only per-order work, and each of the *t* tiles costs a few lookups. Add a thousand more tiles and the page barely notices.
 
-### This is how column stores skip data
+### This is what OLAP cubes and materialized views do
 
-Real column stores do the same thing at a larger scale. ClickHouse keeps each table sorted by its `ORDER BY` key (often starting with a date) plus a small index of where each block of rows begins, so a query for last week reads only the blocks that can contain last week. Parquet files store the min and max of every column per row group, so readers can skip groups that can't match. When the data is sorted by what you filter on, the fastest rows to scan are the ones you never read.
+A table of totals by (region, day, status) is a small **OLAP cube**: measures (cents) pre-aggregated along dimensions (region, day, status), so queries read the totals instead of the facts. Databases offer the same idea as **materialized views** (a stored `GROUP BY` result that's kept up to date), and ClickHouse's `SummingMergeTree` or Snowflake's materialized views exist for exactly this kind of dashboard. Prefix sums are the classic trick for "sum over any range" on top of it.
 
 ### Know when this trick is wrong
 
-- **Only for read-heavy snapshots.** The columns are a copy. If the dashboard should show orders the moment they're created, either rebuild the copy on every refresh (as here) or keep it up to date when orders change, and that's real work to get right.
-- **Only with many queries.** For one or two tiles, the copy costs more than it saves: use level 2.
-- **Only for a small, dense key.** Counting sort needs a key with few distinct values, like days in a year. For arbitrary timestamps or ids, sort an index array with a comparator, or skip the sort.
-- **At real scale, use the real thing.** If you find yourself writing a column store, consider DuckDB (it also runs in the browser, as DuckDB-Wasm), or doing these aggregates in the database.
+- **It only answers the questions you built it for.** A new tile filtered by customer, or by city, can't be answered from (region, day, status) totals: add a dimension (and multiply the table's size), or fall back to level 3's columns.
+- **Mind the size of the cube.** Every dimension multiplies the cells. Region × day × status is 14,600 cells; add 20,000 customers and it's 290 million, which is bigger than the data. Pre-aggregate only along dimensions with few values.
+- **Only sums (and counts) combine this way.** Totals of totals and differences of prefix sums work. Medians and "distinct customers" don't: you can't subtract them.
+- **Freshness.** The table is a snapshot. Here it's rebuilt on every page load, which is cheap; a busy system would update it as orders arrive.

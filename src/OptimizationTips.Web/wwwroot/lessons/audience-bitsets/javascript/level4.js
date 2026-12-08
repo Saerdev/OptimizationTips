@@ -16,16 +16,19 @@ function countAudiences(data) {
   return data.campaigns.map(campaign => {
     const segmentIndexes = campaign.segmentIndexes;
 
-    // AND the segments together, 32 users per operation...
+    const last = segmentIndexes.length - 1;
+
+    // AND all but the last segment together, 32 users per operation...
     audience.set(bitsets[segmentIndexes[0]]);
-    for (let k = 1; k < segmentIndexes.length; k++) {
+    for (let k = 1; k < last; k++) {
       const bits = bitsets[segmentIndexes[k]];
       for (let w = 0; w < wordCount; w++) audience[w] &= bits[w];
     }
 
-    // ...then count the bits that survived.
+    // ...then AND in the last one and count the bits that survive, in the same pass.
+    const lastBits = bitsets[segmentIndexes[last]];
     let count = 0;
-    for (let w = 0; w < wordCount; w++) count += popCount(audience[w]);
+    for (let w = 0; w < wordCount; w++) count += popCount(audience[w] & lastBits[w]);
     return count;
   });
 }
