@@ -1,0 +1,31 @@
+{
+  "id": "audience-bitsets",
+  "title": "Intersecting user segments one hash set at a time",
+  "summary": "Previewing campaign audiences with Intersect rebuilds hash sets for every campaign. Build each segment once, walk the smallest, and since user IDs are dense, AND bitsets 64 users at a time.",
+  "category": "Data structures",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [20000, 50000, 100000],
+      "defaultSize": 50000,
+      "sizeLabel": "users (16 segments, 400 campaigns)",
+      "levels": [
+        { "title": "Intersect() the segment lists for every campaign", "file": "level1", "complexity": "O(campaigns × segment sizes), new hash sets every time" },
+        { "title": "A HashSet per segment, built once; walk the smallest", "file": "level2", "complexity": "O(segment sizes + campaigns × smallest), hashing" },
+        { "title": "Dense IDs: a bool[] per segment instead of a HashSet", "file": "level3", "complexity": "O(segment sizes + campaigns × smallest), no hashing" },
+        { "title": "A bitset per segment: AND 64 users at a time", "file": "level4", "complexity": "O(segment sizes + campaigns × users / 64)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [20000, 100000, 200000],
+      "defaultSize": 100000,
+      "sizeLabel": "users (16 segments, 400 campaigns)",
+      "levels": [
+        { "title": "filter() through a new Set for every campaign", "file": "level1", "complexity": "O(campaigns × segment sizes), new Sets every time" },
+        { "title": "A Set per segment, built once; walk the smallest", "file": "level2", "complexity": "O(segment sizes + campaigns × smallest), hashing" },
+        { "title": "Dense ids: a Uint8Array per segment instead of a Set", "file": "level3", "complexity": "O(segment sizes + campaigns × smallest), no hashing" },
+        { "title": "A bitset per segment: AND 32 users at a time", "file": "level4", "complexity": "O(segment sizes + campaigns × users / 32)" }
+      ]
+    }
+  }
+}

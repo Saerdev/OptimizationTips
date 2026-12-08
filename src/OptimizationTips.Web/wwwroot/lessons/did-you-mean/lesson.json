@@ -1,0 +1,31 @@
+{
+  "id": "did-you-mean",
+  "title": "\"Did you mean…?\" against the whole catalog",
+  "summary": "Scoring every query against every term with a freshly allocated edit-distance table does far more work than a yes/no answer needs. Reuse two rows, stay inside a band around the diagonal, quit as soon as a term can't win, and rule most terms out before the table.",
+  "category": "Algorithms",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 4000, 20000],
+      "defaultSize": 4000,
+      "sizeLabel": "catalog terms",
+      "levels": [
+        { "title": "A full matrix for every pair, then OrderBy to pick the best", "file": "level1", "complexity": "O(q × n × a × b), 1 matrix per pair" },
+        { "title": "Skip by length, reuse two rows, keep the best in a loop", "file": "level2", "complexity": "O(q × n × a × b), no allocations" },
+        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q × n × k × a)" },
+        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q × n × k × a), most terms rejected in O(1)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [4000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "catalog terms",
+      "levels": [
+        { "title": "A full matrix for every pair, then sort to pick the best", "file": "level1", "complexity": "O(q × n × a × b), 1 matrix per pair" },
+        { "title": "Skip by length, reuse two Int32Array rows, keep the best in a loop", "file": "level2", "complexity": "O(q × n × a × b), no allocations" },
+        { "title": "Only the band near the diagonal, and stop early", "file": "level3", "complexity": "O(q × n × k × a)" },
+        { "title": "Group by length, and rule most terms out without the table", "file": "level4", "complexity": "O(q × n × k × a), most terms rejected in O(1)" }
+      ]
+    }
+  }
+}

@@ -254,7 +254,11 @@ body.resizing .lesson-page iframe, body.resizing .editor { pointer-events: none;
 .wb-expand { margin-left: auto; font-family: var(--font) !important; }
 .workbench.expanded, .pg-workbench.expanded {
   position: fixed; z-index: 40; inset: calc(var(--topbar) + 0.75rem) 1rem 1rem;
-  max-height: none; padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 1rem;
+  /* Stretch between the insets. The non-expanded workbench is align-self: start, and browsers
+     apply alignment to fixed boxes too: it would size to its content, overflow the window and
+     get pushed up, so the benchmark below the editor could never be scrolled into view. */
+  align-self: stretch; justify-self: stretch; height: auto;
+  max-height: none; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius); padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 1rem;
   --editor-height: calc(100vh - var(--topbar) - 13rem);
 }
 .pg-workbench { --pg-editor-height: min(60vh, 560px); }

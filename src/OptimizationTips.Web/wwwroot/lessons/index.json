@@ -11,5 +11,9 @@
   "moving-average",
   "overlapping-bookings",
   "composite-keys",
-  "org-chart-rollups"
+  "org-chart-rollups",
+  "dashboard-columns",
+  "audience-bitsets",
+  "csv-import",
+  "did-you-mean"
 ]

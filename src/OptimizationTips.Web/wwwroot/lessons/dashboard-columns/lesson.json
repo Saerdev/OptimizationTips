@@ -1,0 +1,31 @@
+{
+  "id": "dashboard-columns",
+  "title": "Every dashboard tile re-scans a list of fat objects",
+  "summary": "42 tiles means 42 passes over objects scattered across the heap, adding decimals. Copy the few fields the tiles need into flat columns once, sort them by day, and every tile scans a block of small numbers.",
+  "category": "Memory layout",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [100000, 250000, 400000],
+      "defaultSize": 250000,
+      "sizeLabel": "orders (42 tiles)",
+      "levels": [
+        { "title": "A LINQ query per tile: Where, GroupBy, Sum", "file": "level1", "complexity": "O(tiles × n), objects + decimal" },
+        { "title": "A plain loop per tile, cheapest test first", "file": "level2", "complexity": "O(tiles × n), objects + decimal" },
+        { "title": "Copy what the tiles need into columns, once", "file": "level3", "complexity": "O(n + tiles × window), arrays + long" },
+        { "title": "Sort the columns by day, scan only each tile's dates", "file": "level4", "complexity": "O(n + rows each tile shows)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [100000, 400000, 600000],
+      "defaultSize": 400000,
+      "sizeLabel": "orders (42 tiles)",
+      "levels": [
+        { "title": "filter() and reduce() per tile", "file": "level1", "complexity": "O(tiles × n), objects" },
+        { "title": "A plain loop per tile, cheapest test first", "file": "level2", "complexity": "O(tiles × n), objects" },
+        { "title": "Copy what the tiles need into typed arrays, once", "file": "level3", "complexity": "O(n + tiles × window), typed arrays" },
+        { "title": "Sort the columns by day, scan only each tile's dates", "file": "level4", "complexity": "O(n + rows each tile shows)" }
+      ]
+    }
+  }
+}
