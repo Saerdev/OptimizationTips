@@ -1,0 +1,33 @@
+{
+  "id": "unit-pathfinding",
+  "title": "Every unit in the selection searches the map with lists",
+  "summary": "Box-select a few dozen units, click, and the game freezes: each unit runs Dijkstra with lists for its open and closed sets. Use a priority queue and hash sets, aim the search with A*, lay the grid out in flat arrays, then give the whole group one flow field.",
+  "category": "Game development",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [10, 30, 60],
+      "defaultSize": 30,
+      "sizeLabel": "units ordered to move",
+      "levels": [
+        { "title": "Dijkstra with a List for the open and closed sets", "file": "level1", "complexity": "O(u·V²)" },
+        { "title": "A PriorityQueue and a HashSet", "file": "level2", "complexity": "O(u·V log V)" },
+        { "title": "A*: search towards the goal", "file": "level3", "complexity": "O(u·V' log V')" },
+        { "title": "A* over flat arrays, no allocations", "file": "level4", "complexity": "O(u·V' log V')" },
+        { "title": "One flow field per destination", "file": "level5", "complexity": "O(g·V log V + u·L)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [80, 240, 480],
+      "defaultSize": 240,
+      "sizeLabel": "units ordered to move",
+      "levels": [
+        { "title": "Dijkstra with arrays for the open and closed sets", "file": "level1", "complexity": "O(u·V²)" },
+        { "title": "A binary heap and a Set", "file": "level2", "complexity": "O(u·V log V)" },
+        { "title": "A*: search towards the goal", "file": "level3", "complexity": "O(u·V' log V')" },
+        { "title": "A* over typed arrays, no allocations", "file": "level4", "complexity": "O(u·V' log V')" },
+        { "title": "One flow field per destination", "file": "level5", "complexity": "O(g·V log V + u·L)" }
+      ]
+    }
+  }
+}

@@ -13,8 +13,12 @@
   "composite-keys",
   "org-chart-rollups",
   "csv-import",
+  "particle-system",
+  "fog-of-war",
   "dashboard-columns",
   "audience-bitsets",
   "did-you-mean",
-  "nearest-driver"
+  "nearest-driver",
+  "bullet-collisions",
+  "unit-pathfinding"
 ]

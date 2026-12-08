@@ -1,0 +1,29 @@
+{
+  "id": "particle-system",
+  "title": "Frame drops when the particles fly",
+  "summary": "A new object per spark, a copied list every frame and a Remove() for every dead particle turn a big explosion into a stutter. Remove in one pass, then pool particles in flat arrays and swap-remove the dead.",
+  "category": "Game development",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 2500, 5000],
+      "defaultSize": 2500,
+      "sizeLabel": "particles",
+      "levels": [
+        { "title": "A class per particle, Remove() the dead from a copy", "file": "level1", "complexity": "O(f·n²)" },
+        { "title": "Remove the dead in one pass with RemoveAll", "file": "level2", "complexity": "O(f·n)" },
+        { "title": "A preallocated pool of arrays with swap-remove", "file": "level3", "complexity": "O(f·n), 0 allocs" }
+      ]
+    },
+    "javascript": {
+      "sizes": [2500, 5000, 10000],
+      "defaultSize": 10000,
+      "sizeLabel": "particles",
+      "levels": [
+        { "title": "New vectors every frame, splice() the dead from a copy", "file": "level1", "complexity": "O(f·n²)" },
+        { "title": "Update in place, compact with a write pointer", "file": "level2", "complexity": "O(f·n)" },
+        { "title": "A preallocated pool of typed arrays with swap-remove", "file": "level3", "complexity": "O(f·n), 0 allocs" }
+      ]
+    }
+  }
+}

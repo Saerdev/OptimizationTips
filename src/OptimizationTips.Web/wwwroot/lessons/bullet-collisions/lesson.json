@@ -1,0 +1,31 @@
+{
+  "id": "bullet-collisions",
+  "title": "Testing every bullet against every enemy",
+  "summary": "A big wave blows the frame budget because every bullet is tested against every enemy, with a square root and a fresh list each time. Make the test cheap, then let sort-and-sweep and a uniform grid skip the pairs that are nowhere near each other.",
+  "category": "Game development",
+  "difficulty": "Advanced",
+  "variants": {
+    "csharp": {
+      "sizes": [50, 170, 400],
+      "defaultSize": 170,
+      "sizeLabel": "bullets",
+      "levels": [
+        { "title": "Every bullet against every enemy, with LINQ", "file": "level1", "complexity": "O(f·b·e)" },
+        { "title": "Squared distances, no temporary lists", "file": "level2", "complexity": "O(f·b·e)" },
+        { "title": "Sort and sweep along x", "file": "level3", "complexity": "O(f·(n log n + s))" },
+        { "title": "A uniform grid, rebuilt every frame", "file": "level4", "complexity": "O(f·(b+e+k))" }
+      ]
+    },
+    "javascript": {
+      "sizes": [1200, 12000, 24000],
+      "defaultSize": 12000,
+      "sizeLabel": "bullets",
+      "levels": [
+        { "title": "Every bullet against every enemy, with filter", "file": "level1", "complexity": "O(f·b·e)" },
+        { "title": "Squared distances, no temporary arrays", "file": "level2", "complexity": "O(f·b·e)" },
+        { "title": "Sort and sweep along x", "file": "level3", "complexity": "O(f·(n log n + s))" },
+        { "title": "A uniform grid, rebuilt every frame", "file": "level4", "complexity": "O(f·(b+e+k))" }
+      ]
+    }
+  }
+}

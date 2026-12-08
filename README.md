@@ -110,6 +110,8 @@ The home page groups lessons by `difficulty` (Beginner, Intermediate, then Advan
 | Gluing IDs into string keys | C#, JS | `$"{store}-{product}"` keys → tuple key, one lookup → packed `int` key → flat array |
 | Re-adding up the org chart for every manager | C#, JS | `Where` + recursion per employee → reports lookup → memoized totals → one bottom-up pass over arrays |
 | Splitting a payments CSV into millions of strings | C#, JS | `Split` + `decimal.Parse` + `GroupBy` → spans, no allocations → amounts straight into cents → one forward pass over the characters |
+| Frame drops when the particles fly (game dev) | C#, JS | a class per particle, `Remove()` the dead from a copy → one-pass `RemoveAll` / compaction → preallocated pool of arrays with swap-remove |
+| Recomputing the fog of war for every tile, every tick (game dev) | C#, JS | every tile asks every unit → each unit marks its own square → precomputed circles, redraw only units that moved → one clipped run per circle row |
 
 **Advanced**
 
@@ -119,3 +121,5 @@ The home page groups lessons by `difficulty` (Beginner, Intermediate, then Advan
 | Intersecting user segments one hash set at a time | C#, JS | `Intersect` per campaign → a `HashSet` per segment, built once → dense-ID `bool[]` → bitsets, AND 64 users at a time |
 | "Did you mean…?" against the whole catalog | C#, JS | full Levenshtein matrix per pair → two reused rows → banded DP with early exit → group by length, letter-mask pre-filter |
 | Sorting every driver to find the nearest one | C#, JS | sort all drivers by haversine distance → one pass keeping the minimum → latitude-sorted strip with a safe cut-off → 500 m grid searched ring by ring |
+| Testing every bullet against every enemy (game dev) | C#, JS | every pair with LINQ / `filter` and a square root → squared distances, no temporaries → sort and sweep along x → uniform grid rebuilt every frame |
+| Every unit in the selection searches the map with lists (game dev) | C#, JS | Dijkstra with lists for the open and closed sets → priority queue + hash set → A* → A* over flat arrays → one flow field per destination |

@@ -1,0 +1,31 @@
+{
+  "id": "fog-of-war",
+  "title": "Recomputing the fog of war for every tile, every tick",
+  "summary": "Asking every tile whether any unit can see it scales with the whole map times every unit. Let each unit mark its own circle instead, precompute the shape, and only redraw the units that moved.",
+  "category": "Game development",
+  "difficulty": "Intermediate",
+  "variants": {
+    "csharp": {
+      "sizes": [20, 40, 80],
+      "defaultSize": 40,
+      "sizeLabel": "units (160×160 map, 20 ticks)",
+      "levels": [
+        { "title": "Every tile asks every unit, every tick", "file": "level1", "complexity": "O(t·w·h·u)" },
+        { "title": "Flip the loop: each unit marks its own square", "file": "level2", "complexity": "O(t·(w·h + u·r²))" },
+        { "title": "Precomputed circles, only redraw units that moved", "file": "level3", "complexity": "O(t·m·r²)" },
+        { "title": "One clipped run per circle row", "file": "level4", "complexity": "O(t·m·r²)" }
+      ]
+    },
+    "javascript": {
+      "sizes": [80, 160, 320],
+      "defaultSize": 160,
+      "sizeLabel": "units (256×256 map, 30 ticks)",
+      "levels": [
+        { "title": "Every tile asks every unit, every tick", "file": "level1", "complexity": "O(t·w·h·u)" },
+        { "title": "Flip the loop: each unit marks its own square", "file": "level2", "complexity": "O(t·(w·h + u·r²))" },
+        { "title": "Precomputed circles, only redraw units that moved", "file": "level3", "complexity": "O(t·m·r²)" },
+        { "title": "One clipped run per circle row", "file": "level4", "complexity": "O(t·m·r²)" }
+      ]
+    }
+  }
+}
