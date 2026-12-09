@@ -3,7 +3,9 @@
   "title": "Awaiting HTTP calls one at a time",
   "summary": "An await inside a loop makes every request wait for the previous one. Start them together, and don't ask for the same thing twice.",
   "category": "Async",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["concurrent-io"],
+  "uses": ["memoization"],
   "variants": {
     "csharp": {
       "sizes": [20, 60, 120],

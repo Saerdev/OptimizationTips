@@ -1,0 +1,48 @@
+{
+  "id": "design-references-vs-ids",
+  "title": "Object references, ids and handles in a graph",
+  "summary": "A \"people you may know\" job walks a social graph built from objects that point at each other, with a HashSet and a Dictionary of users per query. Switch to ids looked up in dictionaries, then to int handles into arrays: friend lists packed into one array (offsets + targets) and one reusable counter array instead of per-query sets.",
+  "category": "Data modeling",
+  "kind": "design",
+  "introduces": ["index-handles"],
+  "uses": ["hash-lookup"],
+  "variants": {
+    "csharp": {
+      "sizes": [25000, 100000, 200000],
+      "defaultSize": 100000,
+      "sizeLabel": "users",
+      "files": ["Graph.cs", "Queries.cs"],
+      "levels": [
+        {
+          "title": "Users that reference each other",
+          "file": "level1",
+          "complexity": "3 hash operations on objects per friend of a friend",
+          "diagram": [
+            { "name": "User", "kind": "class", "members": ["int Id", "string Handle, Name, City", "IReadOnlyCollection<User> Friends", "override Equals / GetHashCode (by Id)"], "note": "one heap object per user, friends are references" },
+            { "name": "SocialGraph", "kind": "class", "members": ["Dictionary<int, User>", "User Find(int id)"] },
+            { "name": "Suggestions", "kind": "class", "members": ["HashSet<User> excluded", "Dictionary<User, int> mutualFriends"], "note": "a new set and dictionary per query" }
+          ]
+        },
+        {
+          "title": "Ids instead of references",
+          "file": "level2",
+          "complexity": "3 hash operations on ints per friend of a friend",
+          "diagram": [
+            { "name": "UserProfile", "kind": "class", "members": ["int Id", "string Handle, Name, City"], "note": "no references to other users" },
+            { "name": "SocialGraph", "kind": "class", "members": ["Dictionary<int, UserProfile>", "Dictionary<int, int[]> friendIds", "ReadOnlySpan<int> FriendsOf(int id)"] },
+            { "name": "Suggestions", "kind": "class", "members": ["HashSet<int> excluded", "Dictionary<int, int> mutualFriends"], "note": "still new per query" }
+          ]
+        },
+        {
+          "title": "Handles into arrays: CSR adjacency and a reused counter array",
+          "file": "level3",
+          "complexity": "1 array increment per friend of a friend, no hashing",
+          "diagram": [
+            { "name": "SocialGraph", "kind": "class", "members": ["int[] Offsets (n + 1)", "int[] Targets (2 per friendship)", "int[] Ids (handle -> id)", "Dictionary<int, int> handleOf"], "note": "handle h is the index into every array" },
+            { "name": "Suggestions", "kind": "static", "members": ["int[] mutual (one counter per user)", "int[] candidates (handles touched)"], "note": "allocated once; each query resets only what it touched" }
+          ]
+        }
+      ]
+    }
+  }
+}

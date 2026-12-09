@@ -1,0 +1,63 @@
+{
+  "id": "design-data-loader",
+  "title": "Every batch is copied together from dictionaries",
+  "summary": "A PyTorch-style Dataset hands out one sample at a time, looking up every feature by name, and the DataLoader copies each mini-batch into a new matrix, so the model waits on the loader. Store features by position, then keep the whole dataset in one buffer and hand the model views through a shuffled index.",
+  "category": "Machine learning",
+  "kind": "design",
+  "introduces": ["zero-copy-views"],
+  "uses": ["data-oriented-layout"],
+  "variants": {
+    "csharp": {
+      "sizes": [20000, 50000, 100000],
+      "defaultSize": 50000,
+      "sizeLabel": "samples (4 epochs)",
+      "files": ["Data.cs", "Training.cs"],
+      "levels": [
+        {
+          "title": "Samples with a feature dictionary, batches collated into new arrays",
+          "file": "level1",
+          "complexity": "O(e·n·f) hash lookups and copies",
+          "diagram": [
+            { "name": "Sample", "kind": "class", "members": ["Dictionary<string, float> Features", "float Label"], "note": "one per row, each with its own hash table" },
+            { "name": "TabularDataset", "kind": "class", "members": ["List<Sample> samples", "(float[], float) GetItem(int index)"], "note": "a new float[] per call" },
+            { "name": "DataLoader", "kind": "class", "members": ["IEnumerable<Batch> Epoch()", "Batch Collate(items)"], "note": "a new float[64, 32] per batch" },
+            { "name": "Batch", "kind": "record", "members": ["float[,] Features", "float[] Labels"] }
+          ]
+        },
+        {
+          "title": "Features by position in a float[] per sample",
+          "file": "level2",
+          "complexity": "O(e·n·f) copies",
+          "diagram": [
+            { "name": "Sample", "kind": "class", "members": ["float[] Features", "float Label"], "note": "names resolved once, when the dataset is built" },
+            { "name": "TabularDataset", "kind": "class", "members": ["List<Sample> samples", "(float[], float) GetItem(int index)"], "note": "returns the sample's own array" },
+            { "name": "DataLoader", "kind": "class", "members": ["IEnumerable<Batch> Epoch()", "Batch Collate(items)"], "note": "still copies every batch" },
+            { "name": "Batch", "kind": "record", "members": ["float[,] Features", "float[] Labels"] }
+          ]
+        },
+        {
+          "title": "One contiguous buffer, batches as views through a permutation",
+          "file": "level3",
+          "complexity": "O(e·n·f) reads, no copies",
+          "diagram": [
+            { "name": "TabularDataset", "kind": "class", "members": ["float[] features (Count × FeatureCount)", "float[] labels", "ReadOnlySpan<float> Row(int index)"], "note": "one array for the whole dataset" },
+            { "name": "Batch", "kind": "class", "members": ["int[] order", "int start, Count", "ReadOnlySpan<float> Row(int k)"], "note": "a window into the permutation; reused" },
+            { "name": "DataLoader", "kind": "class", "members": ["int[] order", "IEnumerable<Batch> Epoch()"], "note": "shuffles indices in place, never copies features" },
+            { "name": "LinearModel", "kind": "class", "members": ["float[] weights, grad", "double TrainStep(Batch)"], "note": "reads rows in place; gradient buffer reused" }
+          ]
+        },
+        {
+          "title": "A training kernel over the raw buffers, four samples per pass",
+          "file": "level4",
+          "complexity": "O(e·n·f) reads, each weight and gradient loaded once per 4 samples",
+          "diagram": [
+            { "name": "TabularDataset", "kind": "class", "members": ["float[] features (Count × FeatureCount)", "float[] labels", "ReadOnlySpan<float> Features, Labels"], "note": "exposes its buffers to the kernel" },
+            { "name": "Batch", "kind": "class", "members": ["TabularDataset Dataset", "ReadOnlySpan<int> Indices"], "note": "the batch's window of the permutation" },
+            { "name": "DataLoader", "kind": "class", "members": ["int[] order", "IEnumerable<Batch> Epoch()"], "note": "unchanged" },
+            { "name": "LinearModel", "kind": "class", "members": ["float[] weights, grad", "unsafe double TrainStep(Batch)"], "note": "pointers, 4 predictions and 4 gradient updates per pass" }
+          ]
+        }
+      ]
+    }
+  }
+}

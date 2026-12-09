@@ -1,0 +1,39 @@
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+
+@* Time per frame against the 60 fps budget, shown next to (never instead of) the raw time per call. *@
+<div class="frame-meter @(over ? "over" : "fits")">
+    <div class="frame-meter-text">
+        <strong>@Format.Duration(perFrame) per frame</strong>
+        <span class="muted">of a @BudgetLabel budget (60 fps)</span>
+        <span class="frame-verdict">@Verdict</span>
+    </div>
+    <div class="frame-gauge" role="meter" aria-valuemin="0" aria-valuemax="@Budget.BudgetMs" aria-valuenow="@perFrame"
+         aria-label="Time per frame against the frame budget">
+        <div class="frame-gauge-fill" style="width:@Pct(Math.Min(perFrame / Budget.BudgetMs, 1) * 100)"></div>
+    </div>
+    <div class="frame-meter-foot muted">@Format.Duration(MedianMs) per call ÷ @Format.Number(Budget.Frames) @(Budget.Frames == 1 ? "frame" : "frames")</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public FrameBudget Budget { get; set; } = new();
+    [Parameter, EditorRequired] public double MedianMs { get; set; }
+
+    double perFrame;
+    bool over;
+
+    protected override void OnParametersSet()
+    {
+        perFrame = MedianMs / Math.Max(Budget.Frames, 1);
+        over = perFrame > Budget.BudgetMs;
+    }
+
+    string Verdict => over
+        ? $"{Format.Speedup(perFrame / Budget.BudgetMs)} over budget: every frame drops"
+        : $"{Math.Round(perFrame / Budget.BudgetMs * 100):0}% of the budget";
+
+    // 1000 / 60 = 16.67 ms, conventionally quoted as 16.6 ms: round down, never promise more time than there is.
+    string BudgetLabel => (Math.Floor(Budget.BudgetMs * 10) / 10).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
+
+    static string Pct(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

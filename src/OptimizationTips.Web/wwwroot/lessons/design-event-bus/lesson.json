@@ -1,0 +1,63 @@
+{
+  "id": "design-event-bus",
+  "title": "Every event is boxed, matched against every subscriber and invoked by reflection",
+  "summary": "A textbook publish/subscribe bus finds handlers by attribute and checks every subscription with IsAssignableFrom on every publish. Cache typed delegates per event type, then give each struct event type its own generic channel, then deliver events in batches: same handlers, same results, 30× faster.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["typed-dispatch"],
+  "uses": ["value-types"],
+  "variants": {
+    "csharp": {
+      "sizes": [100000, 300000, 600000],
+      "defaultSize": 300000,
+      "sizeLabel": "queue messages",
+      "files": ["EventBus.cs", "OrderHandlers.cs"],
+      "levels": [
+        {
+          "title": "Attribute discovery, IsAssignableFrom scan, MethodInfo.Invoke",
+          "file": "level1",
+          "complexity": "O(e·s) type checks, reflection per handler",
+          "diagram": [
+            { "name": "EventBus", "kind": "class", "members": ["List<Subscription> subscriptions", "void Register(object subscriber)", "void Publish(object event)"], "note": "scans every subscription per event" },
+            { "name": "Subscription", "kind": "record", "members": ["Type EventType", "object Target", "MethodInfo Method"] },
+            { "name": "OrderPlaced, PaymentCaptured, ...", "kind": "struct", "members": ["int OrderId", "long AmountCents"], "note": "boxed by Publish(object)" },
+            { "name": "RevenueStats, AuditLog, ...", "kind": "class", "members": ["[Subscribe] void On(OrderPlaced e)", "[Subscribe] void On(IDomainEvent e)"], "note": "13 subscribers, 25 handlers" }
+          ]
+        },
+        {
+          "title": "Delegates built once, handlers cached per event type",
+          "file": "level2",
+          "complexity": "O(e·h), one box per event",
+          "diagram": [
+            { "name": "EventBus", "kind": "class", "members": ["Dictionary<Type, Action<object>[]> handlersByType", "void Publish(object event)"], "note": "resolved once per event type" },
+            { "name": "Action<object>", "kind": "class", "members": ["e => typed((TEvent)e)"], "note": "wraps a delegate made with CreateDelegate" },
+            { "name": "OrderPlaced, PaymentCaptured, ...", "kind": "struct", "members": ["int OrderId", "long AmountCents"], "note": "still boxed" },
+            { "name": "RevenueStats, AuditLog, ...", "kind": "class", "members": ["[Subscribe] void On(OrderPlaced e)"] }
+          ]
+        },
+        {
+          "title": "A generic channel per struct event type, no boxing",
+          "file": "level3",
+          "complexity": "O(e·h), no allocation",
+          "diagram": [
+            { "name": "EventBus", "kind": "class", "members": ["object[] channels", "void Subscribe<T>(Action<T> handler)", "void Publish<T>(T event)"], "note": "where T : struct, IDomainEvent" },
+            { "name": "EventTypeId<T>", "kind": "static", "members": ["static readonly int Value"], "note": "a dense index per event type" },
+            { "name": "Action<T>[]", "kind": "array", "members": ["revenue.On, customers.On, audit.Record<T>, ..."], "note": "one per event type" },
+            { "name": "OrderService.Run", "kind": "static", "members": ["bus.Subscribe<OrderPlaced>(revenue.On)", "bus.Subscribe<OrderPlaced>(audit.Record)"], "note": "explicit wiring" }
+          ]
+        },
+        {
+          "title": "Batched dispatch: buffer per channel, handlers take a span",
+          "file": "level4",
+          "complexity": "O(e + b·h) delegate calls",
+          "diagram": [
+            { "name": "EventBus", "kind": "class", "members": ["IChannel[] channels", "void Publish<T>(T event)", "void Flush()"] },
+            { "name": "Channel<T>", "kind": "class", "members": ["T[] buffer", "int count", "BatchHandler<T>[] Handlers"], "note": "Publish appends, Flush delivers" },
+            { "name": "BatchHandler<T>", "kind": "class", "members": ["void (ReadOnlySpan<T> events)"], "note": "delegate" },
+            { "name": "RevenueStats, AuditLog, ...", "kind": "class", "members": ["void On(ReadOnlySpan<OrderPlaced> batch)"], "note": "a loop per batch" }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "stages": [
+    {
+      "id": "foundations-1",
+      "title": "Foundations I",
+      "tagline": "Stop doing the same work twice",
+      "description": "Habits that pay off in every field. Learn to measure, then catch the loops hiding inside innocent-looking calls, the copies nobody asked for, and the waiting that could have overlapped.",
+      "accent": "trunk",
+      "units": [
+        { "title": "Measure first", "summary": "Find where the time goes before changing anything, and learn to read the benchmark.", "lessons": ["measure-first"] },
+        { "title": "Hidden loops", "summary": "A search, a query or a count inside a loop quietly multiplies the work.", "lessons": ["lookup-in-loops", "linq-reenumeration", "word-frequency"] },
+        { "title": "Hidden copying", "summary": "Operations that look O(1) but copy everything written so far.", "lessons": ["string-building", "remove-in-loop"] },
+        { "title": "Expensive operations", "summary": "Some calls cost thousands of times more than the check that would replace them.", "lessons": ["exceptions-control-flow"] },
+        { "title": "Waiting vs. working", "summary": "Time spent waiting on other systems is time you can overlap.", "lessons": ["sequential-awaits"] },
+        { "title": "Checkpoint", "summary": "No step-by-step levels: use everything from Foundations I on your own.", "lessons": ["checkpoint-habits"] }
+      ]
+    },
+    {
+      "id": "foundations-2",
+      "title": "Foundations II",
+      "tagline": "The core toolkit",
+      "description": "Techniques every track builds on: running answers, sort-and-sweep, indexes, allocation awareness, and your first look at how the shape of your data and classes decides how fast code can be.",
+      "accent": "trunk",
+      "units": [
+        { "title": "Keep a running answer", "summary": "Update the answer as data arrives instead of recomputing it.", "lessons": ["moving-average", "top-k-leaderboard"] },
+        { "title": "Sort, then sweep", "summary": "Put neighbours next to each other and one pass does the job.", "lessons": ["overlapping-bookings"] },
+        { "title": "Index once, reuse", "summary": "Build the lookup structure up front and make the hot path a lookup.", "lessons": ["org-chart-rollups", "composite-keys"] },
+        { "title": "Allocation awareness", "summary": "What every short-lived object costs, and how to parse without them.", "lessons": ["csv-import"] },
+        { "title": "Designing for speed", "summary": "System design, not just functions: objects vs. arrays, virtual calls, structs and handles.", "lessons": ["design-objects-vs-arrays", "design-polymorphism-tax", "design-structs-and-boxing", "design-references-vs-ids"] },
+        { "title": "Checkpoint", "summary": "Combine the toolkit on your own before choosing a track.", "lessons": ["checkpoint-toolkit"] }
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": "software",
+      "title": "Software Engineering",
+      "tagline": "Services, data pipelines and the code behind every request",
+      "description": "Parsing and streaming data, talking to databases and other services, search and indexing, and the service designs that keep a request fast as the codebase grows.",
+      "accent": "software",
+      "units": [
+        { "title": "Processing data", "summary": "Parse, stream and serialize without drowning in allocations.", "lessons": ["regex-log-parsing", "stream-large-files", "serialization-cost"] },
+        { "title": "Talking to other systems", "summary": "Round trips, repeated calls and work spread over cores.", "lessons": ["n-plus-one-queries", "memoize-pure-calls", "parallel-aggregation"] },
+        { "title": "Search and indexing", "summary": "Pruning, spatial indexes, bitsets and pre-aggregated tables.", "lessons": ["did-you-mean", "nearest-driver", "audience-bitsets", "dashboard-columns"] },
+        { "title": "Service design", "summary": "Pipelines, repositories, read models, rules, immutability, caches and events.", "lessons": ["design-middleware-pipeline", "design-lazy-loading-repository", "design-read-models", "design-rules-engine", "design-immutable-workflow", "design-cache-layer", "design-event-bus"] },
+        { "title": "Capstone", "summary": "A whole order-processing service to make fast on your own.", "lessons": ["capstone-order-service"] }
+      ]
+    },
+    {
+      "id": "games",
+      "title": "Game Development",
+      "tagline": "Everything has to fit in 16.6 ms",
+      "description": "The frame loop, spatial queries and engine architecture. Every result is shown against the 60 fps frame budget as well as in raw milliseconds.",
+      "accent": "games",
+      "units": [
+        { "title": "The frame loop", "summary": "Work that runs 60 times a second: allocations, recomputation and things nobody can see.", "lessons": ["particle-system", "dirty-flag-stats", "visibility-culling"] },
+        { "title": "Spatial queries", "summary": "Grids, quadtrees, incremental visibility and pathfinding.", "lessons": ["bullet-collisions", "quadtree-queries", "fog-of-war", "unit-pathfinding"] },
+        { "title": "Engine design", "summary": "ECS, scene graphs, handles, AI, events and per-frame memory.", "lessons": ["design-ecs", "design-scene-graph", "design-entity-handles", "design-ai-states", "design-game-events", "design-frame-arena"] },
+        { "title": "Capstone", "summary": "A wave-survival simulation tick that has to fit the frame budget.", "lessons": ["capstone-wave-survival"] }
+      ]
+    },
+    {
+      "id": "ml",
+      "title": "Machine Learning",
+      "tagline": "What NumPy and PyTorch do under the hood",
+      "description": "Everything runs in C# in your browser, so this isn't about GPUs: it's about the memory layout, loop order, number types and batching that every numerical library is built on.",
+      "accent": "ml",
+      "units": [
+        { "title": "Numeric kernels", "summary": "Loop order, number types and SIMD, and skipping the zeros.", "lessons": ["matrix-multiply-order", "numeric-precision", "sparse-features"] },
+        { "title": "Search and retrieval", "summary": "Nearest neighbours, columnar data and work spread over cores.", "lessons": ["knn-search", "nearest-driver", "dashboard-columns", "parallel-aggregation"] },
+        { "title": "ML system design", "summary": "Tensors, autodiff, layers, data loaders and feature pipelines.", "lessons": ["design-tensor-ops", "design-autodiff-tape", "design-batched-layers", "design-data-loader", "design-feature-pipeline"] },
+        { "title": "Capstone", "summary": "Train a small neural network built on slow abstractions, then make it fast.", "lessons": ["capstone-mlp-training"] }
+      ]
+    }
+  ]
+}

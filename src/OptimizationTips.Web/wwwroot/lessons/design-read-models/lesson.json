@@ -1,0 +1,56 @@
+{
+  "id": "design-read-models",
+  "title": "Every dashboard refresh re-derives the numbers from every order",
+  "summary": "The dashboard asks the domain model, so each refresh walks every order, every line and every refund. Keep a read model that events update as they happen, and a refresh becomes a copy of a few running totals.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["projections"],
+  "uses": ["pre-aggregation"],
+  "changeRequest": {
+    "title": "Add a refund-rate tile per region",
+    "starts": [
+      { "label": "Query the domain model", "from": "level1", "reference": "level1" },
+      { "label": "Running-totals read model", "from": "level3", "reference": "level3" }
+    ]
+  },
+  "variants": {
+    "csharp": {
+      "sizes": [2000, 7000, 14000],
+      "defaultSize": 7000,
+      "sizeLabel": "orders (a refresh every 40 events)",
+      "files": ["Domain.cs", "Dashboard.cs"],
+      "levels": [
+        {
+          "title": "Query the domain model on every refresh",
+          "file": "level1",
+          "complexity": "O(r·n·l): every refresh walks every order and line",
+          "diagram": [
+            { "name": "OrderBook", "kind": "class", "members": ["Dictionary<int, Order> orders", "Apply(DomainEvent e)"], "note": "the only source of truth" },
+            { "name": "Order", "kind": "class", "members": ["Customer Customer", "IReadOnlyList<OrderLine> Lines", "decimal Total => Lines.Sum(...)", "decimal Refunded => Refunds.Sum(...)"], "note": "derived values computed on read" },
+            { "name": "SalesDashboard", "kind": "class", "members": ["Read(): GroupBy region, Sum, Count"], "note": "queries the domain model" }
+          ]
+        },
+        {
+          "title": "A per-order read table, scanned per refresh",
+          "file": "level2",
+          "complexity": "O(e + r·n): one small row per order",
+          "diagram": [
+            { "name": "OrderBook", "kind": "class", "members": ["Apply(DomainEvent e)"], "note": "unchanged" },
+            { "name": "SalesDashboard", "kind": "class", "members": ["When(DomainEvent e)", "List<OrderRow> rows", "Read(): one loop over the rows"], "note": "its own read model" },
+            { "name": "OrderRow", "kind": "struct", "members": ["int Region", "long TotalCents", "long RefundedCents", "bool Shipped"] }
+          ]
+        },
+        {
+          "title": "Running totals per region, updated by events",
+          "file": "level3",
+          "complexity": "O(e + r·g): a refresh copies g regions",
+          "diagram": [
+            { "name": "OrderBook", "kind": "class", "members": ["Apply(DomainEvent e)"], "note": "unchanged" },
+            { "name": "SalesDashboard", "kind": "class", "members": ["When(DomainEvent e)", "RegionTotals[] totals", "Dictionary<int, int> regionOfOrder", "Read(): copy 8 rows"], "note": "the projection" },
+            { "name": "RegionTotals", "kind": "struct", "members": ["int Orders, Shipped", "long RevenueCents", "long RefundedCents"], "note": "one per region" }
+          ]
+        }
+      ]
+    }
+  }
+}

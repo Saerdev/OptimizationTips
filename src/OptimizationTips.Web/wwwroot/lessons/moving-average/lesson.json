@@ -3,7 +3,9 @@
   "title": "Recomputing a rolling average from scratch",
   "summary": "Re-scanning the data for every point of a moving average is quadratic. Slide the window instead: add what enters, subtract what leaves.",
   "category": "Algorithms",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["sliding-window"],
+  "uses": ["growth-rates"],
   "variants": {
     "csharp": {
       "sizes": [1000, 4000, 8000],

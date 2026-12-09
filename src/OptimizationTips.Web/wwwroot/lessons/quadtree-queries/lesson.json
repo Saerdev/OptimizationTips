@@ -1,0 +1,22 @@
+{
+  "id": "quadtree-queries",
+  "title": "Every unit searches every enemy for a target",
+  "summary": "Each unit picks the nearest enemy in range by checking all of them, every frame. A uniform grid cuts that down, until thousands of units pile into one battle and the cells overflow; a quadtree that splits where the units are adapts to the crowd.",
+  "category": "Game development",
+  "kind": "lesson",
+  "introduces": ["adaptive-partitioning"],
+  "uses": ["spatial-grid"],
+  "frameBudget": { "frames": 10 },
+  "variants": {
+    "csharp": {
+      "sizes": [1500, 5000, 10000],
+      "defaultSize": 5000,
+      "sizeLabel": "units (10 frames)",
+      "levels": [
+        { "title": "Every unit checks every enemy", "file": "level1", "complexity": "O(f·n²)" },
+        { "title": "A uniform grid with cells the size of the aggro radius", "file": "level2", "complexity": "O(f·(n + cells + n·k))" },
+        { "title": "A quadtree that splits where the units are", "file": "level3", "complexity": "O(f·n log n)" }
+      ]
+    }
+  }
+}

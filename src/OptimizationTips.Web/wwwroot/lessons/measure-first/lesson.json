@@ -1,0 +1,22 @@
+{
+  "id": "measure-first",
+  "title": "The nightly invoice report got slow, and everyone has a theory",
+  "summary": "A report parses orders, matches them to customers and formats the lines. Rewriting the parts that look slow barely helps; timing each stage shows the real hot spot, and fixing it, then measuring again, makes the job more than 25× faster.",
+  "category": "Measuring",
+  "kind": "lesson",
+  "introduces": ["measure-first", "growth-rates"],
+  "uses": ["hash-lookup"],
+  "variants": {
+    "csharp": {
+      "sizes": [6500, 13000, 26000],
+      "defaultSize": 13000,
+      "sizeLabel": "order lines",
+      "levels": [
+        { "title": "The original: parse, match, format", "file": "level1", "complexity": "O(o × c)" },
+        { "title": "Optimize what looks slow: the regex and string.Format", "file": "level2", "complexity": "O(o × c)" },
+        { "title": "Measure, then fix the hot spot: a Dictionary", "file": "level3", "complexity": "O(o + c)" },
+        { "title": "Measure again: now formatting is the biggest stage", "file": "level4", "complexity": "O(o + c)" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "design-middleware-pipeline",
+  "title": "Every request builds its own middleware pipeline through the DI container",
+  "summary": "The middleware take their dependencies in their constructors, so the whole pipeline is rebuilt for every request: 14 to 17 objects built by reflection, three or four settings bindings and a chain of fresh closures before any real work starts. Build the chain once at startup, then resolve every dependency once and keep per-request state on a reused context.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["build-once-run-many"],
+  "uses": ["reuse-expensive-setup"],
+  "variants": {
+    "csharp": {
+      "sizes": [4000, 12000, 24000],
+      "defaultSize": 12000,
+      "sizeLabel": "requests (10 middleware)",
+      "files": ["Pipeline.cs", "Middleware.cs"],
+      "levels": [
+        {
+          "title": "Middleware resolved from the request scope, chain built per request",
+          "file": "level1",
+          "complexity": "O(r·m) reflection-built objects",
+          "diagram": [
+            { "name": "ServiceContainer", "kind": "class", "members": ["Dictionary<Type, Registration> registrations", "object Resolve(Type type, Scope scope)", "object Create(Type implementation, Scope scope)"], "note": "GetConstructors + Activator.CreateInstance per object" },
+            { "name": "Scope", "kind": "class", "members": ["Dictionary<Type, object> Instances", "T Get<T>()"], "note": "one per request" },
+            { "name": "PipelineBuilder", "kind": "class", "members": ["List<Type> middleware", "RequestDelegate Build(Scope scope)"], "note": "called per request" },
+            { "name": "AuthenticationMiddleware, ...", "kind": "class", "members": ["(ITokenStore tokens, IUserContext user)", "(IOptionsSnapshot<CorsOptions> options)", "void Invoke(HttpContext context, RequestDelegate next)"], "note": "10 middleware, created per request" },
+            { "name": "HttpContext", "kind": "class", "members": ["Scope RequestServices", "Dictionary<string, string> RouteValues", "HttpResponse Response"], "note": "new per request" }
+          ]
+        },
+        {
+          "title": "Build the chain once, ask the scope for scoped services",
+          "file": "level2",
+          "complexity": "O(r·s) reflection-built objects",
+          "diagram": [
+            { "name": "PipelineBuilder", "kind": "class", "members": ["RequestDelegate Build(Scope scope)"], "note": "called once at startup" },
+            { "name": "AuthenticationMiddleware, ...", "kind": "class", "members": ["(ITokenStore tokens)", "context.RequestServices.Get<IUserContext>()"], "note": "singletons" },
+            { "name": "Scope", "kind": "class", "members": ["IUserContext, IOptionsSnapshot<T>", "PricingService, controllers"], "note": "still one per request" },
+            { "name": "ServiceContainer", "kind": "class", "members": ["object Resolve(Type type, Scope scope)"], "note": "still builds scoped and transient services per request" }
+          ]
+        },
+        {
+          "title": "Resolve everything at startup, reuse one context, no per-request allocations",
+          "file": "level3",
+          "complexity": "O(r·m) delegate calls",
+          "diagram": [
+            { "name": "ServiceContainer", "kind": "class", "members": ["object Resolve(Type type, Scope scope)"], "note": "unchanged, only used at startup" },
+            { "name": "RequestDelegate", "kind": "class", "members": ["context => { component.Invoke(context, inner); spans.Count++; }"], "note": "one composed chain, built once" },
+            { "name": "HttpContext", "kind": "class", "members": ["User User", "ReadOnlySpan<char> RouteValue", "void Reset(Request request)"], "note": "one per server, reset per request" },
+            { "name": "CorsMiddleware, CachingMiddleware, ...", "kind": "class", "members": ["(IOptions<CorsOptions> options)", "HashSet<string> allowedOrigins", "string publicCacheControl"], "note": "settings worked out in the constructor" },
+            { "name": "RouteTable, TokenStore", "kind": "class", "members": ["Endpoint.Handler = products.Get", "AlternateLookup<ReadOnlySpan<char>> byToken"], "note": "match slices of the path and header" }
+          ]
+        }
+      ]
+    }
+  }
+}

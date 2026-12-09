@@ -1,0 +1,21 @@
+{
+  "id": "capstone-mlp-training",
+  "title": "Training a small neural network takes seconds per epoch",
+  "summary": "A home-grown PyTorch-style toolkit trains a 3-layer network one sample at a time: a new tensor for every operation, a graph of closures for every sample, a copy of every sample from the data loader. Make the same training run, with exactly the same losses, at least 25 times faster.",
+  "category": "Capstone",
+  "kind": "capstone",
+  "target": 25,
+  "introduces": [],
+  "uses": ["kernel-fusion", "flat-tapes", "batched-compute", "loop-order", "numeric-width", "zero-copy-views", "allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [128, 384, 1000],
+      "defaultSize": 384,
+      "sizeLabel": "training samples (8 epochs)",
+      "levels": [
+        { "title": "Starting code", "file": "level1", "complexity": "O(e·n·p), a tensor per operation" },
+        { "title": "Reference solution", "file": "reference", "complexity": "O(e·n·p), no allocations", "hidden": true }
+      ]
+    }
+  }
+}

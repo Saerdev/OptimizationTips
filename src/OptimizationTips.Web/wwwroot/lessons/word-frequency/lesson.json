@@ -3,7 +3,9 @@
   "title": "Counting words with a list",
   "summary": "Counting with Contains() and Count() rescans the text for every distinct word. A dictionary counts everything in one pass.",
   "category": "Strings",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["group-once"],
+  "uses": ["hash-lookup"],
   "variants": {
     "csharp": {
       "sizes": [200, 500, 1500],

@@ -1,0 +1,21 @@
+{
+  "id": "serialization-cost",
+  "title": "Serializing every order with a brand-new JsonSerializerOptions",
+  "summary": "A fresh options object per call throws away the serializer's metadata cache, and gluing per-item strings together copies the response over and over. Cache the options and serialize the page in one call, then write the fields by hand into a reused buffer.",
+  "category": "Serialization",
+  "kind": "lesson",
+  "introduces": [],
+  "uses": ["reuse-expensive-setup", "allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [40, 150, 500],
+      "defaultSize": 150,
+      "sizeLabel": "requests (25 orders each)",
+      "levels": [
+        { "title": "new JsonSerializerOptions per order, strings joined with +=", "file": "level1", "complexity": "O(r·n), metadata rebuilt per order" },
+        { "title": "One static options instance, the page in one call", "file": "level2", "complexity": "O(r·n), cached metadata" },
+        { "title": "Utf8JsonWriter by hand into a reused buffer", "file": "level3", "complexity": "O(r·n), no reflection, no garbage" }
+      ]
+    }
+  }
+}

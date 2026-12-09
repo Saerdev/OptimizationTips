@@ -1,0 +1,21 @@
+{
+  "id": "sparse-features",
+  "title": "A 50,000-slot vector for every 200-word ticket",
+  "summary": "Bag-of-words features are almost all zeros, but the dense version allocates, stores and multiplies every one of them. Store only the words that occur, first in a dictionary, then in contiguous CSR arrays the way SciPy does.",
+  "category": "Machine learning",
+  "kind": "lesson",
+  "introduces": ["sparse-data"],
+  "uses": ["hash-lookup"],
+  "variants": {
+    "csharp": {
+      "sizes": [100, 1000, 2000],
+      "defaultSize": 1000,
+      "sizeLabel": "tickets (50,000 words, 8 queues)",
+      "levels": [
+        { "title": "A dense float[] per document", "file": "level1", "complexity": "O(d·V·c)" },
+        { "title": "A Dictionary of the words that occur", "file": "level2", "complexity": "O(d·t·c), hashing" },
+        { "title": "CSR: index and value arrays for all documents", "file": "level3", "complexity": "O(d·t·c)" }
+      ]
+    }
+  }
+}

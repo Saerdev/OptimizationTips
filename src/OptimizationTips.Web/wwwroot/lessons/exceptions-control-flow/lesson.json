@@ -3,7 +3,9 @@
   "title": "Using exceptions to detect bad input",
   "summary": "Catching FormatException to find malformed rows works, but every throw costs far more than a TryParse that simply returns false.",
   "category": "Error handling",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["exception-cost"],
+  "uses": [],
   "variants": {
     "csharp": {
       "sizes": [5000, 20000, 60000],

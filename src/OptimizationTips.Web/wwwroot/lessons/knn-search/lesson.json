@@ -1,0 +1,21 @@
+{
+  "id": "knn-search",
+  "title": "Sorting the whole catalog to find 10 similar products",
+  "summary": "Every \"you may also like\" query measures the distance to all 25,000 embeddings and sorts them. Keep only the best 10 and stop measuring hopeless candidates early, then index the catalog by category and skip everything the triangle inequality rules out, with exactly the same answers.",
+  "category": "Machine learning",
+  "kind": "lesson",
+  "introduces": ["candidate-pruning"],
+  "uses": ["top-k", "bounds-pruning"],
+  "variants": {
+    "csharp": {
+      "sizes": [20, 200, 400],
+      "defaultSize": 200,
+      "sizeLabel": "queries (25,000 products, 32 dims)",
+      "levels": [
+        { "title": "Every distance, OrderBy, Take(10)", "file": "level1", "complexity": "O(q·n·d + q·n log k)" },
+        { "title": "A top-10 heap, and stop measuring when it's hopeless", "file": "level2", "complexity": "O(q·n·d'), d' < d" },
+        { "title": "Cluster by category, skip with the triangle inequality", "file": "level3", "complexity": "O(n·d + q·(c·d + m·d′))" }
+      ]
+    }
+  }
+}

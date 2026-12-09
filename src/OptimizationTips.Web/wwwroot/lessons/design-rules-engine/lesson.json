@@ -1,0 +1,59 @@
+{
+  "id": "design-rules-engine",
+  "title": "Every transaction walks a tree of rule objects through reflection",
+  "summary": "A clean, generic rules engine interprets its rule tree for every record: a virtual call per node, a reflection lookup and two boxed values per comparison. Compile the tree once into typed delegates, then evaluate whole columns at a time so the tree is walked once per batch.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["interpretation-overhead"],
+  "uses": ["build-once-run-many"],
+  "changeRequest": {
+    "title": "Add 'in' and 'between' operators",
+    "starts": [
+      { "label": "Interpreted rule tree", "from": "level1", "reference": "level1" },
+      { "label": "Column-wise evaluation", "from": "level3", "reference": "level3" }
+    ]
+  },
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "transactions (12 rules)",
+      "files": ["Rules.cs", "Engine.cs"],
+      "levels": [
+        {
+          "title": "A rule tree that reads fields by reflection",
+          "file": "level1",
+          "complexity": "O(n·k), reflection + boxing per comparison",
+          "diagram": [
+            { "name": "IRule", "kind": "interface", "members": ["bool IsSatisfiedBy(object record)"] },
+            { "name": "AllOf / AnyOf / Not", "kind": "class", "members": ["IRule[] rules"], "note": "walked for every record" },
+            { "name": "Comparison", "kind": "class", "members": ["string field", "string op", "object value"], "note": "GetProperty + GetValue per call" },
+            { "name": "RuleEngine", "kind": "static", "members": ["int[] Screen<T>(List<T>, RuleDefinition[])"] }
+          ]
+        },
+        {
+          "title": "Compile the tree once into typed delegates",
+          "file": "level2",
+          "complexity": "O(k + n·k), a delegate call per node",
+          "diagram": [
+            { "name": "IRule", "kind": "interface", "members": ["Func<Transaction, bool> Compile()"], "note": "runs once per batch" },
+            { "name": "Comparison", "kind": "class", "members": ["string field", "string op", "object value"], "note": "compiles to t => number(t) > c" },
+            { "name": "TransactionFields", "kind": "static", "members": ["Dictionary<string, Func<Transaction, double>> Numbers", "Dictionary<string, Func<Transaction, string>> Texts"] },
+            { "name": "RuleEngine", "kind": "static", "members": ["Func<Transaction, bool>[] rules"] }
+          ]
+        },
+        {
+          "title": "Evaluate whole columns into bitmasks",
+          "file": "level3",
+          "complexity": "O(n·f + k·n/64 + c·n), one tree walk per batch",
+          "diagram": [
+            { "name": "IRule", "kind": "interface", "members": ["void Evaluate(Columns, ulong[] result)", "void CollectFields(HashSet<string>)"], "note": "one bit per record" },
+            { "name": "Columns", "kind": "class", "members": ["Dictionary<string, double[]> numbers", "ulong[] EqualMask(field, value)"], "note": "built once per batch; masks cached" },
+            { "name": "Kernels", "kind": "static", "members": ["Fill<TTest>(double[] column, double c, ulong[] result)"], "note": "one inlined loop per operator" },
+            { "name": "RuleEngine", "kind": "static", "members": ["ulong[] remaining", "ulong[] mask"] }
+          ]
+        }
+      ]
+    }
+  }
+}

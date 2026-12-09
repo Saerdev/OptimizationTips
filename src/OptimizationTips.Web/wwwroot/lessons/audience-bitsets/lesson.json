@@ -3,7 +3,9 @@
   "title": "Intersecting user segments one hash set at a time",
   "summary": "Previewing campaign audiences with Intersect rebuilds hash sets for every campaign. Build each segment once, walk the smallest, and since user IDs are dense, AND bitsets 64 users at a time.",
   "category": "Data structures",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["bitsets"],
+  "uses": ["hash-lookup"],
   "variants": {
     "csharp": {
       "sizes": [20000, 50000, 100000],

@@ -1,0 +1,52 @@
+{
+  "id": "design-batched-layers",
+  "title": "Every layer runs once per sample",
+  "summary": "A Keras-style stack of layers scores one sample at a time through an IReadOnlyList<float> interface, so every multiply-add pays for an interface call and waits for the one before it. Feed the layers a batch instead, so each weight is loaded once for many samples and many independent sums keep the CPU busy, then stop multiplying by the zeros that blank pixels and ReLUs produce.",
+  "category": "Machine learning",
+  "kind": "design",
+  "introduces": ["batched-compute"],
+  "uses": ["loop-order"],
+  "variants": {
+    "csharp": {
+      "sizes": [500, 1000, 2000],
+      "defaultSize": 1000,
+      "sizeLabel": "samples",
+      "files": ["Layers.cs", "Network.cs"],
+      "levels": [
+        {
+          "title": "ILayer.Forward(IReadOnlyList<float>) per sample, a new array per layer",
+          "file": "level1",
+          "complexity": "O(n·m): an interface call per input value, one dependent chain per output",
+          "diagram": [
+            { "name": "ILayer", "kind": "interface", "members": ["float[] Forward(IReadOnlyList<float> input)"], "note": "input[i] is an interface call" },
+            { "name": "Dense", "kind": "class", "members": ["float[] w (Out × In)", "float[] bias", "float[] Forward(IReadOnlyList<float> input)"], "note": "a new output array per call" },
+            { "name": "Relu", "kind": "class", "members": ["float[] Forward(IReadOnlyList<float> input)"] },
+            { "name": "Sequential", "kind": "class", "members": ["List<ILayer> layers", "float[] Forward(IReadOnlyList<float> sample)"], "note": "called once per sample, with an ArraySegment view" }
+          ]
+        },
+        {
+          "title": "Batches of 64 in reused float[] matrices, four samples per weight load",
+          "file": "level2",
+          "complexity": "O(n·m): no interface calls in the loop, four independent chains per weight",
+          "diagram": [
+            { "name": "Matrix", "kind": "class", "members": ["float[] Data (Rows × Cols, row-major)", "int Rows"], "note": "one row per sample" },
+            { "name": "ILayer", "kind": "interface", "members": ["Matrix Forward(Matrix input)"], "note": "returns the layer's own, reused output" },
+            { "name": "Dense", "kind": "class", "members": ["float[] w, bias", "Matrix output"], "note": "each weight row walked once per four samples" },
+            { "name": "Inference", "kind": "static", "members": ["const int BatchSize = 64", "float[] Predict(Input)"] }
+          ]
+        },
+        {
+          "title": "Batches that list their nonzeros, 16 outputs per input value",
+          "file": "level3",
+          "complexity": "O(nnz·m): only nonzero inputs, 16 independent sums each",
+          "diagram": [
+            { "name": "Batch", "kind": "class", "members": ["float[] Data (row-major)", "int[] Index, float[] Value", "int[] Count"], "note": "each row also lists its nonzero values" },
+            { "name": "ILayer", "kind": "interface", "members": ["Batch Forward(Batch input)"] },
+            { "name": "Dense", "kind": "class", "members": ["float[] packed (tiles of 16 outputs, input-major)", "bool relu", "Batch output"], "note": "ReLU fused in; zero inputs are never visited" },
+            { "name": "Sequential", "kind": "class", "members": ["Dense + ReLU, Dense + ReLU, Dense"], "note": "three layers instead of five" }
+          ]
+        }
+      ]
+    }
+  }
+}

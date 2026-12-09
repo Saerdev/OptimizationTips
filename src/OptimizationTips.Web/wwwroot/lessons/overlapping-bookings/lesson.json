@@ -3,7 +3,9 @@
   "title": "Checking every pair for overlapping bookings",
   "summary": "Comparing every booking with every other one is quadratic. Split by room, then sort by start time and one pass finds every clash.",
   "category": "Algorithms",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["sort-and-sweep"],
+  "uses": ["group-once"],
   "variants": {
     "csharp": {
       "sizes": [1000, 2500, 5000],

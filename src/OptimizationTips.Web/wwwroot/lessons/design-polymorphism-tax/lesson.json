@@ -1,0 +1,51 @@
+{
+  "id": "design-polymorphism-tax",
+  "title": "Every invoice line asks its subclass what to do, three dozen times",
+  "summary": "A clean LineItem hierarchy makes the billing run a stream of virtual calls on a randomly mixed list, with every calculator asking each line the same questions again. Group lines by type into sealed lists, then turn the per-kind rules into a table and bill each kind in one call-free pass over columns.",
+  "category": "Class design",
+  "kind": "design",
+  "introduces": ["virtual-dispatch"],
+  "uses": ["data-oriented-layout"],
+  "variants": {
+    "csharp": {
+      "sizes": [250000, 2000000, 3000000],
+      "defaultSize": 2000000,
+      "sizeLabel": "invoice lines",
+      "files": ["LineItems.cs", "Billing.cs"],
+      "levels": [
+        {
+          "title": "An abstract LineItem with a subclass per charge, seven calculator passes",
+          "file": "level1",
+          "complexity": "O(n), ~35 virtual calls per line",
+          "diagram": [
+            { "name": "LineItem", "kind": "class", "members": ["abstract long Amount()", "virtual IsDiscountable, TaxCategory, CommissionBasisPoints", "virtual Discount(), NetAmount(), Tax()", "virtual Commission(), RecognizedNow()"], "note": "abstract base; the shared rules call the virtual members" },
+            { "name": "SubscriptionLine, UsageLine, ...", "kind": "class", "members": ["override Amount()", "override IsDiscountable, TaxCategory, Account, ..."], "note": "6 sealed subclasses, mixed in invoice order" },
+            { "name": "Invoice", "kind": "class", "members": ["int DiscountBasisPoints, Region", "long Subtotal, Discount, Tax"] },
+            { "name": "Billing", "kind": "static", "members": ["AddSubtotals, ApplyDiscounts, ApplyTax", "AllocateRevenue, ComputeCommission", "RecognizeRevenue, FileTaxReturn"], "note": "each a loop over List<LineItem>" }
+          ]
+        },
+        {
+          "title": "One sealed list per kind of line",
+          "file": "level2",
+          "complexity": "O(n), direct calls, predictable",
+          "diagram": [
+            { "name": "LineItem", "kind": "class", "members": ["(unchanged)"], "note": "the hierarchy stays for code that handles one line" },
+            { "name": "Ledger", "kind": "class", "members": ["List<SubscriptionLine> Subscriptions", "List<UsageLine> Usage", "... one per kind", "IEnumerable<LineItem> AllLines()"] },
+            { "name": "Billing", "kind": "static", "members": ["same seven steps", "6 loops each, one per list"], "note": "every call site sees one exact type" }
+          ]
+        },
+        {
+          "title": "Rules as a table, lines as columns, one call-free pass per kind",
+          "file": "level3",
+          "complexity": "O(n), one pass, no calls per line",
+          "diagram": [
+            { "name": "KindRules", "kind": "record", "members": ["bool Discountable, SpreadOverMonths", "TaxCategory, RevenueAccount Account", "int CommissionBasisPoints", "static KindRules[] ByKind"], "note": "the hierarchy's constants as one row per kind" },
+            { "name": "LineBlock", "kind": "class", "members": ["LineKind Kind, KindRules Rules", "int[] Invoice, Quantity", "int[] UnitPrice, Extra"], "note": "all lines of one kind, as columns" },
+            { "name": "Ledger", "kind": "class", "members": ["int[] DiscountBasisPoints, Region", "int[,] TaxRates", "LineBlock[] Blocks"], "note": "invoices as columns, indexed by int" },
+            { "name": "Billing", "kind": "static", "members": ["Price(block): one formula loop per kind", "Run: one rules loop per kind"], "note": "kind decided once per block, not per line" }
+          ]
+        }
+      ]
+    }
+  }
+}

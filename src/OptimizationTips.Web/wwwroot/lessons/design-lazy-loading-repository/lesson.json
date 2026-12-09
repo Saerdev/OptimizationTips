@@ -1,0 +1,50 @@
+{
+  "id": "design-lazy-loading-repository",
+  "title": "A quarterly report sends one query per order",
+  "summary": "Lazy navigation properties make order.Customer.Region.Name read like plain C#, and each first read is a database round trip. Load what the report needs in a few set-based queries, then give the report its own read query that returns just the columns it adds up.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["eager-loading"],
+  "uses": ["batching"],
+  "variants": {
+    "csharp": {
+      "sizes": [5000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "orders in the quarter",
+      "files": ["Domain.cs", "Repository.cs"],
+      "levels": [
+        {
+          "title": "Lazy navigation properties behind an identity map",
+          "file": "level1",
+          "complexity": "O(n) queries: one per order, customer and product",
+          "diagram": [
+            { "name": "Order", "kind": "class", "members": ["Customer Customer  (lazy)", "IReadOnlyList<OrderLine> Lines  (lazy)"], "note": "first read of a navigation = a query" },
+            { "name": "OrderLine", "kind": "class", "members": ["Product Product  (lazy)", "long AmountCents"] },
+            { "name": "OrderRepository", "kind": "class", "members": ["Dictionary<int, Customer> identity map", "LoadLines(orderId): 1 query", "LoadCustomer(id): 1 query if new"], "note": "implements IEntityLoader" },
+            { "name": "SalesReportService", "kind": "static", "members": ["LINQ over orders → lines → product, customer → region"] }
+          ]
+        },
+        {
+          "title": "Eager loading: one query per kind of entity",
+          "file": "level2",
+          "complexity": "5 queries, O(n) entities materialized",
+          "diagram": [
+            { "name": "Order", "kind": "class", "members": ["Customer Customer", "IReadOnlyList<OrderLine> Lines"], "note": "unchanged" },
+            { "name": "OrderRepository", "kind": "class", "members": ["GetOrdersWithDetailsPlacedBetween(from, to)", "LoadMissing(table, ids): WHERE Id IN (...)", "Dictionary<int, List<OrderLine>> linesByOrder"], "note": "fills the identity map before the report walks it" },
+            { "name": "SalesReportService", "kind": "static", "members": ["same LINQ, one different call"] }
+          ]
+        },
+        {
+          "title": "A read query that returns just the report's columns",
+          "file": "level3",
+          "complexity": "1 query, O(n) small rows, no entities",
+          "diagram": [
+            { "name": "SalesQueries", "kind": "class", "members": ["RevenueByRegionAndCategory(from, to)", "SelectSalesLines: joined on the server"], "note": "read side: no entities" },
+            { "name": "Totals", "kind": "struct", "members": ["int Orders", "long Units", "long AmountCents"], "note": "one per (region, category)" },
+            { "name": "OrderRepository", "kind": "class", "members": ["full entities for the write side"], "note": "still there, not used by reports" }
+          ]
+        }
+      ]
+    }
+  }
+}

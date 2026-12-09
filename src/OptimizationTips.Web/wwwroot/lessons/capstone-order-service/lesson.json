@@ -1,0 +1,21 @@
+{
+  "id": "capstone-order-service",
+  "title": "The order service that takes all night to close the day",
+  "summary": "A small, cleanly layered order service: a lazy-loading repository, pricing rules read from text, discount codes validated with exceptions, receipts, a reflection-based event bus and a LINQ report. Every layer is reasonable on its own; together they make closing the day crawl. Make it at least 25 times faster.",
+  "category": "Capstone",
+  "kind": "capstone",
+  "target": 25,
+  "introduces": [],
+  "uses": ["batching", "memoization", "reuse-expensive-setup", "eager-loading", "interpretation-overhead", "string-builders", "hash-lookup", "typed-dispatch"],
+  "variants": {
+    "csharp": {
+      "sizes": [1000, 2000, 5000],
+      "defaultSize": 2000,
+      "sizeLabel": "orders in the day",
+      "levels": [
+        { "title": "Starting code", "file": "level1", "complexity": "O(n·(lines in table + rules + customers))" },
+        { "title": "Reference solution", "file": "reference", "complexity": "O(n), 7 queries", "hidden": true }
+      ]
+    }
+  }
+}

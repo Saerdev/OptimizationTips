@@ -3,7 +3,9 @@
   "title": "Gluing IDs into string keys",
   "summary": "A key like $\"{store}-{product}\" formats, allocates and hashes a new string on every lookup. Use a tuple, pack the IDs into one number, or index an array.",
   "category": "Collections",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["packed-keys"],
+  "uses": ["hash-lookup", "allocation-pressure"],
   "variants": {
     "csharp": {
       "sizes": [50000, 500000, 1000000],

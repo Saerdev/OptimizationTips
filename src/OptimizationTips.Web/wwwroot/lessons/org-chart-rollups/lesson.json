@@ -3,7 +3,9 @@
   "title": "Re-adding up the org chart for every manager",
   "summary": "Recursing over parent pointers re-scans the list and re-adds every team once per ancestor. Index the children, remember each subtree, then roll totals up in one pass.",
   "category": "Algorithms",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["build-index-once", "memoization"],
+  "uses": ["group-once"],
   "variants": {
     "csharp": {
       "sizes": [300, 1500, 3000],

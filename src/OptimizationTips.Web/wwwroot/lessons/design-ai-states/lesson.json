@@ -1,0 +1,51 @@
+{
+  "id": "design-ai-states",
+  "title": "Every soldier re-thinks the whole battle every frame",
+  "summary": "A behaviour tree ticked from the root for every unit, every frame, re-runs LINQ queries over the whole army whose answers can't change until the next perception tick. Make the state explicit and sense on the timer, then group units by state and run each state as one tight loop.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["data-driven-state"],
+  "uses": ["virtual-dispatch"],
+  "frameBudget": { "frames": 180 },
+  "variants": {
+    "csharp": {
+      "sizes": [150, 300, 600],
+      "defaultSize": 300,
+      "sizeLabel": "soldiers (180 frames)",
+      "files": ["World.cs", "Behaviour.cs"],
+      "levels": [
+        {
+          "title": "A behaviour tree of node objects, ticked from the root every frame",
+          "file": "level1",
+          "complexity": "O(f·n²), ~10 virtual ticks per unit per frame",
+          "diagram": [
+            { "name": "Node", "kind": "class", "members": ["abstract Status Tick(AiContext)"], "note": "Selector, Sequence, Condition and action subclasses" },
+            { "name": "Unit", "kind": "class", "members": ["float X, Y, SeenX, SeenY", "int Health, Cooldown", "Unit Target, Ally", "Activity Activity"], "note": "one object per soldier" },
+            { "name": "Perception", "kind": "class", "members": ["List<Unit> Seen", "NearestEnemy(self, range)", "CountEnemies(self, range)"], "note": "LINQ over every seen unit, per call" },
+            { "name": "SoldierBrain", "kind": "static", "members": ["Node Build()"], "note": "one shared tree, ticked for every unit every frame" }
+          ]
+        },
+        {
+          "title": "An enum state machine, sensing once per perception tick",
+          "file": "level2",
+          "complexity": "O((f/10)·n² + f·n)",
+          "diagram": [
+            { "name": "Unit", "kind": "class", "members": ["Activity State", "Unit Target, Ally", "float X, Y, SeenX, SeenY"], "note": "the senses are cached fields now" },
+            { "name": "Activity", "kind": "enum", "members": ["Patrol", "Chase", "Attack", "Regroup", "Flee"], "note": "the state, not just a label" },
+            { "name": "SoldierBrain", "kind": "static", "members": ["Sense(unit, perception)", "NextState(unit)", "Update(unit, world)"], "note": "Sense every 10 frames; NextState and a switch every frame" }
+          ]
+        },
+        {
+          "title": "Units grouped by state, one tight loop per state",
+          "file": "level3",
+          "complexity": "O((f/10)·n² + f·n), no LINQ, no virtual calls",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["float[] X, Y, SeenX, SeenY", "int[] Health, Cooldown, Target, Ally", "int[][] Groups, int[] GroupCount"], "note": "one array per field, indexed by unit id" },
+            { "name": "TeamPicture", "kind": "class", "members": ["int[] Ids", "float[] X, Y", "int Count"], "note": "each team's living units, packed, rebuilt every perception tick" },
+            { "name": "SoldierBrain", "kind": "static", "members": ["Sense(world)", "ChooseStates(world)", "RunStates(world)"], "note": "three passes; each state is one loop over its group" }
+          ]
+        }
+      ]
+    }
+  }
+}

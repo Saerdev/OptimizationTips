@@ -1,0 +1,21 @@
+{
+  "id": "checkpoint-habits",
+  "title": "The support digest takes longer every Monday",
+  "summary": "A nightly digest for the support team leads mixes every habit from Foundations I: searches inside loops, exceptions as parsing, Remove() in a loop, counting in a list, a query that re-runs and a string built with +=. Make it at least 20× faster on your own.",
+  "category": "Checkpoint",
+  "kind": "checkpoint",
+  "target": 20,
+  "introduces": [],
+  "uses": ["hash-lookup", "string-builders", "exception-cost", "in-place-compaction", "group-once", "deferred-execution"],
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 40000, 80000],
+      "defaultSize": 40000,
+      "sizeLabel": "tickets",
+      "levels": [
+        { "title": "Starting code", "file": "level1", "complexity": "O(n²)" },
+        { "title": "Reference solution", "file": "reference", "complexity": "O(n)", "hidden": true }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "parallel-aggregation",
+  "title": "Every core fighting over one ConcurrentDictionary",
+  "summary": "Parallel.For with a shared thread-safe dictionary turns every event into contention: the cores spend their time waiting on each other and allocating. Give each partition its own accumulator and merge at the end, then make the accumulators plain arrays.",
+  "category": "Concurrency",
+  "kind": "lesson",
+  "introduces": ["parallel-partitioning"],
+  "uses": ["group-once"],
+  "notice": "**Threads are limited here.** The browser runs C# on a single thread, so the parallel levels run their partitions one after another and the times you see are only the single-threaded part of the gain. Natively, on a multi-core machine, the last levels are faster still.",
+  "variants": {
+    "csharp": {
+      "sizes": [500000, 4000000, 8000000],
+      "defaultSize": 4000000,
+      "sizeLabel": "events",
+      "levels": [
+        { "title": "Parallel.For, ConcurrentDictionary.AddOrUpdate per event", "file": "level1", "complexity": "O(n), shared and contended" },
+        { "title": "A slice per core, each with its own Dictionary, merged at the end", "file": "level2", "complexity": "O(n/p + p·k), no sharing" },
+        { "title": "Dense ids: per-partition arrays, merged element by element", "file": "level3", "complexity": "O(n/p + p·k), no hashing" }
+      ]
+    }
+  }
+}

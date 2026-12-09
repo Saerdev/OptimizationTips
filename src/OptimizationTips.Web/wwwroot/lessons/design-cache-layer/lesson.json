@@ -1,0 +1,49 @@
+{
+  "id": "design-cache-layer",
+  "title": "Every product page asks the database again",
+  "summary": "A clean repository sends every read to the database, and the first cache in front of it throws everything away on every write. Invalidate only the key that changed and bound the cache with LRU eviction, and 98% of reads never leave the process.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["cache-eviction"],
+  "uses": ["memoization"],
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 40000, 80000],
+      "defaultSize": 40000,
+      "sizeLabel": "catalog requests",
+      "files": ["CatalogService.cs", "ProductRepository.cs"],
+      "levels": [
+        {
+          "title": "A repository that queries the database on every call",
+          "file": "level1",
+          "complexity": "r database queries",
+          "diagram": [
+            { "name": "CatalogService", "kind": "class", "members": ["IProductRepository products", "Product GetProduct(int id)", "void UpdateProduct(...)"], "note": "what the storefront calls" },
+            { "name": "IProductRepository", "kind": "interface", "members": ["Product GetById(int id)", "void Update(int id, ...)"] },
+            { "name": "DatabaseProductRepository", "kind": "class", "members": ["ProductDatabase database"], "note": "one query per call" }
+          ]
+        },
+        {
+          "title": "A caching decorator, cleared on every write",
+          "file": "level2",
+          "complexity": "≈ r/2 queries here",
+          "diagram": [
+            { "name": "CatalogService", "kind": "class", "members": ["IProductRepository products"] },
+            { "name": "CachingProductRepository", "kind": "class", "members": ["IProductRepository inner", "Dictionary<int, Product> cache", "Update: cache.Clear()"], "note": "decorator, unbounded" },
+            { "name": "DatabaseProductRepository", "kind": "class", "members": ["ProductDatabase database"] }
+          ]
+        },
+        {
+          "title": "A bounded LRU cache, invalidated per key",
+          "file": "level3",
+          "complexity": "distinct keys + writes + evictions",
+          "diagram": [
+            { "name": "CachingProductRepository", "kind": "class", "members": ["IProductRepository inner", "LruCache<int, Product> cache", "Update: cache.Remove(id)"], "note": "decorator, 500 entries" },
+            { "name": "LruCache<TKey, TValue>", "kind": "class", "members": ["Dictionary<TKey, LinkedListNode> map", "LinkedList<(TKey, TValue)> order", "int capacity"], "note": "most recent at the front" },
+            { "name": "DatabaseProductRepository", "kind": "class", "members": ["ProductDatabase database"] }
+          ]
+        }
+      ]
+    }
+  }
+}

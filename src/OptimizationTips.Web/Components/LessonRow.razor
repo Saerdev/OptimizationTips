@@ -1,0 +1,53 @@
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject ProgressService Progress
+
+@* One lesson in a unit: number, title, kind, and whether the learner has finished it. *@
+<a class="lesson-row @(Progress.IsComplete(Lesson.Id) ? "done" : "") kind-@Lesson.Kind" href="@($"lessons/{Lesson.Id}?path={PathId}")">
+    <span class="lesson-row-num" aria-hidden="true">@(Progress.IsComplete(Lesson.Id) ? "✓" : Number.ToString("00"))</span>
+    <span class="lesson-row-main">
+        <span class="lesson-row-title">
+            @Lesson.Title
+            @if (Lesson.Kind != LessonKinds.Lesson)
+            {
+                <span class="chip chip-kind chip-@Lesson.Kind">@LessonKinds.DisplayName(Lesson.Kind)</span>
+            }
+            @foreach (var other in SharedWith)
+            {
+                <span class="chip chip-quiet" title="This lesson is also part of @other.Title">also in @other.Title</span>
+            }
+        </span>
+        @if (ShowSummary)
+        {
+            <span class="lesson-row-summary">@Lesson.Summary</span>
+        }
+    </span>
+    <span class="lesson-row-meta">
+        @if (Lesson.IsExercise)
+        {
+            <span class="complexity">target @Format.Speedup(Lesson.Target)</span>
+            @if (Progress.Best(Lesson.Id) is { } best)
+            {
+                <span class="muted">best @Format.Speedup(best)</span>
+            }
+        }
+        else if (Lesson.Variants.GetValueOrDefault(Languages.CSharp) is { Levels.Count: > 0 } cs)
+        {
+            <span class="complexity">@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity</span>
+        }
+        @if (Lesson.FrameBudget is not null)
+        {
+            <span class="chip chip-quiet" title="Results are shown against the 60 fps frame budget">16.6 ms</span>
+        }
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public LessonManifest Lesson { get; set; } = default!;
+    [Parameter, EditorRequired] public string PathId { get; set; } = "";
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool ShowSummary { get; set; } = true;
+
+    /// <summary>Other tracks this lesson is shared with.</summary>
+    [Parameter] public IReadOnlyList<CurriculumPath> SharedWith { get; set; } = [];
+}

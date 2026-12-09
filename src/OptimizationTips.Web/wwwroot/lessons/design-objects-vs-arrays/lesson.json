@@ -1,0 +1,51 @@
+{
+  "id": "design-objects-vs-arrays",
+  "title": "The stress test chases pointers through a graph of tiny objects",
+  "summary": "A clean domain model of positions, instruments, quotes and currencies makes every revaluation a walk across the heap. Store the same data as arrays of structs with integer indexes, then keep only the hot fields in columns and read each one once.",
+  "category": "Memory layout",
+  "kind": "design",
+  "introduces": ["data-oriented-layout"],
+  "uses": ["allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [50000, 200000, 400000],
+      "defaultSize": 200000,
+      "sizeLabel": "positions (12 scenarios)",
+      "files": ["Model.cs", "Risk.cs"],
+      "levels": [
+        {
+          "title": "A domain model of small objects that reference each other",
+          "file": "level1",
+          "complexity": "O(s·n), ~3 pointer hops + 4 hash lookups per position",
+          "diagram": [
+            { "name": "Position", "kind": "class", "members": ["Book Book", "Instrument Instrument", "double Quantity", "List<Trade> Trades", "decimal AverageCost, ..."], "note": "200,000 of them, allocated through the day between trades and quotes" },
+            { "name": "Instrument", "kind": "class", "members": ["Currency Currency", "Sector Sector", "Quote LastQuote", "string Isin, Name, ..."], "note": "a new Quote object on every price update" },
+            { "name": "AppliedScenario", "kind": "class", "members": ["Dictionary<Sector, double>", "Dictionary<Currency, double>", "double PnlOf(Position)"] },
+            { "name": "Risk", "kind": "static", "members": ["Run: for each scenario, for each position"], "note": "results in a Dictionary<Book, double>" }
+          ]
+        },
+        {
+          "title": "Arrays of structs, references replaced by indexes",
+          "file": "level2",
+          "complexity": "O(s·n), sequential, 0 hash lookups",
+          "diagram": [
+            { "name": "PositionRecord[]", "kind": "array", "members": ["int Book, int Instrument", "double Quantity", "decimal AverageCost, ...", "string LastTrader, ..."], "note": "112-byte rows, back to back" },
+            { "name": "InstrumentRecord[]", "kind": "array", "members": ["int Currency, int Sector", "double LastPrice (quote inline)", "string Isin, Name, ..."] },
+            { "name": "Portfolio", "kind": "class", "members": ["double[] UsdRates", "string[] BookCodes, SectorNames", "List<TradeRecord> Trades"], "note": "small lookup tables indexed by int" },
+            { "name": "Risk", "kind": "static", "members": ["double[] shock per sector / currency", "double[] pnl per book"] }
+          ]
+        },
+        {
+          "title": "Hot fields in columns, every position read once for all scenarios",
+          "file": "level3",
+          "complexity": "O(s·n), one pass, 16 bytes per position",
+          "diagram": [
+            { "name": "PositionTable", "kind": "class", "members": ["int[] Book, int[] Instrument", "double[] Quantity", "decimal[] AverageCost, ... (cold)"], "note": "one array per field" },
+            { "name": "InstrumentTable", "kind": "class", "members": ["double[] LastPrice", "int[] Currency, int[] Sector", "string[] Isin, Name, ... (cold)"] },
+            { "name": "Risk", "kind": "static", "members": ["double[] sectorFactor [sector × scenario]", "double[] pnl [book × scenario]"], "note": "inner loop over the 12 scenarios" }
+          ]
+        }
+      ]
+    }
+  }
+}

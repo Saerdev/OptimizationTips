@@ -1,6 +1,18 @@
 // The harness builds the test data and calls your Solution. It's identical for every level,
 // so the timings compare like with like. Setup is not timed; Execute is.
-using System.Numerics;
+
+// A 2D point or direction, the kind every engine has (only what this game needs).
+public struct Vec2
+{
+    public float X, Y;
+    public Vec2(float x, float y) { X = x; Y = y; }
+    public static Vec2 operator +(Vec2 a, Vec2 b) => new Vec2(a.X + b.X, a.Y + b.Y);
+    public static float Distance(Vec2 a, Vec2 b)
+    {
+        float dx = a.X - b.X, dy = a.Y - b.Y;
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+}
 
 // Everything is a circle. Positions are in pixels; the arena is Width × Height, y grows downwards.
 // Positions, velocities and radii are always whole numbers (stored as floats, like any engine),
@@ -8,16 +20,16 @@ using System.Numerics;
 public struct Bullet
 {
     public int Id;          // its index in the bullets array
-    public Vector2 Position;
-    public Vector2 Velocity; // pixels per frame
+    public Vec2 Position;
+    public Vec2 Velocity;   // pixels per frame
     public float Radius;    // 3 to 6 px
 }
 
 public struct Enemy
 {
     public int Id;          // its index in the enemies array
-    public Vector2 Position;
-    public Vector2 Velocity;
+    public Vec2 Position;
+    public Vec2 Velocity;
     public float Radius;    // 12 to 30 px
     public int Health;
 }
@@ -48,8 +60,8 @@ public static class Harness
             bullets[i] = new Bullet
             {
                 Id = i,
-                Position = new Vector2(random.Next(Width), random.Next(Height)),
-                Velocity = new Vector2(random.Next(-4, 5), -random.Next(6, 13)),
+                Position = new Vec2(random.Next(Width), random.Next(Height)),
+                Velocity = new Vec2(random.Next(-4, 5), -random.Next(6, 13)),
                 Radius = random.Next(3, 7),
             };
         }
@@ -61,8 +73,8 @@ public static class Harness
             enemies[i] = new Enemy
             {
                 Id = i,
-                Position = new Vector2(random.Next(radius, Width - radius), random.Next(radius, Height - radius)),
-                Velocity = new Vector2(random.Next(-2, 3), random.Next(-2, 3)),
+                Position = new Vec2(random.Next(radius, Width - radius), random.Next(radius, Height - radius)),
+                Velocity = new Vec2(random.Next(-2, 3), random.Next(-2, 3)),
                 Radius = radius,
                 Health = random.Next(10, 41),
             };
@@ -157,8 +169,8 @@ public static class Harness
     {
         uint h = Hash(frame, b.Id, 1);
         int turret = (int)(h % 8);
-        b.Position = new Vector2(160 + turret * 320, Height - 40);
-        b.Velocity = new Vector2((int)(h / 8 % 9) - 4, -6 - (int)(h / 128 % 7));
+        b.Position = new Vec2(160 + turret * 320, Height - 40);
+        b.Velocity = new Vec2((int)(h / 8 % 9) - 4, -6 - (int)(h / 128 % 7));
         b.Radius = 3 + (int)(h / 1024 % 4);
     }
 
@@ -167,8 +179,8 @@ public static class Harness
         uint h = Hash(frame, e.Id, 2);
         int radius = 12 + (int)(h % 19);
         e.Radius = radius;
-        e.Position = new Vector2(radius + (int)(h / 32 % 2048), radius);
-        e.Velocity = new Vector2((int)(h / 65536 % 5) - 2, 1 + (int)(h / 524288 % 2));
+        e.Position = new Vec2(radius + (int)(h / 32 % 2048), radius);
+        e.Velocity = new Vec2((int)(h / 65536 % 5) - 2, 1 + (int)(h / 524288 % 2));
         e.Health = 10 + (int)(h / 1048576 % 31);
     }
 

@@ -3,7 +3,9 @@
   "title": "Re-running a LINQ query by accident",
   "summary": "A LINQ query is a recipe, not a result. Call Count() and ElementAt() on it in a loop and you re-run the whole thing on every iteration.",
   "category": "LINQ",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["deferred-execution"],
+  "uses": ["hash-lookup"],
   "variants": {
     "csharp": {
       "sizes": [1000, 4000, 8000],

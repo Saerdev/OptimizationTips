@@ -14,12 +14,34 @@
         Nothing you type leaves your machine.
     </p>
 
+    <h2>How the curriculum works</h2>
+    <p>
+        Everyone starts with <strong>Foundations I</strong> (habits: hidden loops, hidden copies, expensive calls, waiting) and
+        <strong>Foundations II</strong> (the core toolkit, plus your first system-design lessons). After that the curriculum branches into
+        three tracks: <strong>Software Engineering</strong>, <strong>Game Development</strong> and <strong>Machine Learning</strong>.
+        Lessons that matter in more than one field are shared between tracks, and each lesson shows the earlier lessons it builds on
+        (“What you'll need”) and where the same idea turns up in other tracks. The order is a recommendation, never a lock.
+    </p>
+    <ul>
+        <li><strong>Lessons</strong> improve one piece of code level by level.</li>
+        <li><strong>Design lessons</strong> change the shape of the code: classes, data layout and how parts talk to each other. Their code is split across two or three files, each level comes with a structure diagram, and some end with a <em>change request</em>: implement the same feature in two designs and compare the effort and the speed.</li>
+        <li><strong>Checkpoints</strong> (end of each foundations stage) and <strong>capstones</strong> (end of each track) give you slow code, a target speedup and no step-by-step levels. The starting code takes several seconds here; the target brings it well under one. A reference solution is there when you want it.</li>
+    </ul>
+    <p>Your progress, best speedups and revealed answers are stored in this browser's local storage only.</p>
+
     <h2>Lessons are made of three parts</h2>
     <ul>
-        <li><strong>The solution</strong>: the code you edit. Every level of a lesson has the same method signature.</li>
+        <li><strong>The solution</strong>: the code you edit. Every level of a lesson has the same entry point.</li>
         <li><strong>The harness</strong>: read-only code that builds the same realistic input for every level (with a fixed random seed) and calls your solution.</li>
         <li><strong>A result summary</strong>: a short description of the output, including a checksum. <em>Benchmark all levels</em> checks that every level produces exactly the same summary as the original, because a fast wrong answer isn't an optimization.</li>
     </ul>
+
+    <h2 id="frame-budget">The frame budget</h2>
+    <p>
+        Game lessons also show each result as time <em>per frame</em>: the time per call divided by the number of frames that call
+        simulates, against the 16.6 ms a frame gets at 60 frames per second. That budget is for everything a game does in a frame
+        (input, logic, physics, audio, rendering), so one system using most of it is already a problem. The raw time per call is always shown too.
+    </p>
 
     <h2 id="measuring">How we measure</h2>
     <ol>

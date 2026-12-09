@@ -3,7 +3,10 @@
   "title": "Recomputing the fog of war for every tile, every tick",
   "summary": "Asking every tile whether any unit can see it scales with the whole map times every unit. Let each unit mark its own circle instead, precompute the shape, and only redraw the units that moved.",
   "category": "Game development",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["incremental-updates"],
+  "uses": ["bitsets"],
+  "frameBudget": { "frames": 20 },
   "variants": {
     "csharp": {
       "sizes": [20, 40, 80],

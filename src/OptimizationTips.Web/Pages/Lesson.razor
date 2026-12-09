@@ -1,9 +1,11 @@
 @page "/lessons/{Id}"
 @using OptimizationTips.Runtime
 @using OptimizationTips.Web.Services
+@implements IDisposable
 @inject LessonService Lessons
 @inject CodeRunner Runner
 @inject AppState State
+@inject ProgressService Progress
 @inject NavigationManager Nav
 
 <PageTitle>@(manifest?.Title ?? "Lesson") · Hot Path</PageTitle>
@@ -12,46 +14,108 @@
 {
     <div class="page narrow">
         <h1>Lesson not found</h1>
-        <p>There's no lesson called “@Id”. <a href="">Back to all lessons</a>.</p>
+        <p>There's no lesson called “@Id”. <a href="">Back to the curriculum</a>.</p>
     </div>
 }
-else if (manifest is null || variant is null)
+else if (manifest is null || variant is null || step is null)
 {
     <div class="page narrow"><p class="muted">Loading lesson…</p></div>
 }
 else
 {
-    <div class="lesson-page">
+    <div class="lesson-page kind-@manifest.Kind">
         <header class="lesson-header">
-            <nav class="crumbs"><a href="">Lessons</a> <span aria-hidden="true">/</span> <a href="./#@manifest.Difficulty.ToLowerInvariant()">@manifest.Difficulty</a> <span aria-hidden="true">/</span> @manifest.Category</nav>
+            <nav class="crumbs">
+                <a href="">Curriculum</a>
+                @if (placement is not null)
+                {
+                    <span aria-hidden="true">/</span> <a href="path/@placement.Path.Id">@placement.Path.Title</a>
+                    <span aria-hidden="true">/</span> <span>@placement.Unit.Title</span>
+                }
+            </nav>
             <div class="lesson-heading">
                 <div>
+                    <div class="lesson-chips">
+                        @if (manifest.Kind != LessonKinds.Lesson)
+                        {
+                            <span class="chip chip-kind chip-@manifest.Kind">@LessonKinds.DisplayName(manifest.Kind)</span>
+                        }
+                        <span class="chip chip-quiet">@manifest.Category</span>
+                        @if (Progress.IsComplete(Id))
+                        {
+                            <span class="chip chip-done">✓ Completed</span>
+                        }
+                    </div>
                     <h1>@manifest.Title</h1>
                     <p class="lesson-summary">@manifest.Summary</p>
                 </div>
-                <div class="segmented" role="group" aria-label="Language">
-                    @foreach (var lang in manifest.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
-                    {
-                        <button class="@(lang == language ? "active" : "")" aria-pressed="@(lang == language)"
-                                disabled="@busy" @onclick="() => SwitchLanguageAsync(lang)">@Languages.DisplayName(lang)</button>
-                    }
-                </div>
+                @if (manifest.Variants.Count > 1)
+                {
+                    <div class="segmented" role="group" aria-label="Language">
+                        @foreach (var lang in manifest.Variants.Keys.OrderBy(k => k == Languages.CSharp ? 0 : 1))
+                        {
+                            <button class="@(lang == language ? "active" : "")" aria-pressed="@(lang == language)"
+                                    disabled="@busy" @onclick="() => SwitchLanguageAsync(lang)">@Languages.DisplayName(lang)</button>
+                        }
+                    </div>
+                }
             </div>
 
+            @if (prereqs.Count > 0 || related.Count > 0)
+            {
+                <div class="context-strip">
+                    @if (prereqs.Count > 0)
+                    {
+                        <div class="context-group">
+                            <span class="context-label">What you'll need</span>
+                            @foreach (var p in prereqs)
+                            {
+                                <a class="concept-chip @(Progress.IsComplete(p.Lesson.Id) ? "done" : "")" href="@LessonHref(p.Lesson.Id, p.Path.Id)"
+                                   title="@p.Concept.Summary — taught in “@p.Lesson.Title” (@p.Path.Title)">
+                                    @(Progress.IsComplete(p.Lesson.Id) ? "✓ " : "")@p.Concept.Title
+                                </a>
+                            }
+                        </div>
+                    }
+                    @if (related.Count > 0)
+                    {
+                        <div class="context-group">
+                            <span class="context-label">Seen elsewhere</span>
+                            @foreach (var r in related)
+                            {
+                                <a class="concept-chip related" href="@LessonHref(r.Lesson.Id, r.Path.Id)"
+                                   title="@r.Concept.Title: “@r.Lesson.Title” in @r.Path.Title">
+                                    @r.Lesson.Title <span class="muted">· @r.Path.Title</span>
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(manifest.Notice))
+            {
+                <div class="notice" role="note"><MarkdownView Markdown="@manifest.Notice" /></div>
+            }
+
             <ol class="steps">
-                @for (var i = 0; i < variant.Levels.Count; i++)
+                @for (var i = 0; i < steps.Count; i++)
                 {
+                    var s = steps[i];
                     var n = i + 1;
-                    var item = variant.Levels[i];
+                    var locked = IsLocked(s);
                     <li>
-                        <button class="step @(n == level ? "active" : "") @(n < level ? "done" : "")" disabled="@busy"
-                                @onclick="() => GoToLevelAsync(n)" aria-current="@(n == level ? "step" : null)">
-                            <span class="step-num">@n</span>
+                        <button class="step @(s == step ? "active" : "") @(i < StepIndex ? "done" : "") step-@s.Kind.ToString().ToLowerInvariant()" disabled="@busy"
+                                @onclick="() => GoToStepAsync(s)" aria-current="@(s == step ? "step" : null)">
+                            <span class="step-num">@(s.Kind switch { StepKind.Reference => locked ? "🔒" : "★", StepKind.Change => "✎", _ => n.ToString() })</span>
                             <span class="step-text">
-                                <span class="step-kicker">@(n == 1 ? "Original" : $"Level {n}")@if (State.Edits.ContainsKey(EditKey(n))) { <em> · edited</em> }</span>
-                                <span class="step-title">@item.Title</span>
+                                <span class="step-kicker">@s.Kicker@if (IsEdited(s)) { <em> · edited</em> }</span>
+                                <span class="step-title">@s.Title</span>
                             </span>
-                            <span class="complexity">@item.Complexity</span>
+                            @if (!string.IsNullOrEmpty(s.Complexity) && !locked)
+                            {
+                                <span class="complexity">@s.Complexity</span>
+                            }
                         </button>
                     </li>
                 }
@@ -60,7 +124,7 @@ else
 
         <div class="lesson-grid">
             <article class="lesson-prose">
-                @if (level == 1)
+                @if (StepIndex == 0)
                 {
                     <MarkdownView Markdown="@intro" Class="intro" />
                 }
@@ -72,36 +136,157 @@ else
                     </details>
                 }
 
+                @if (manifest.IsExercise && step.Kind == StepKind.Level)
+                {
+                    <div class="target-card">
+                        <div>
+                            <span class="eyebrow">Your target</span>
+                            <strong>@Format.Speedup(manifest.Target) faster, same result</strong>
+                        </div>
+                        <div class="target-best">
+                            @if (Progress.Best(Id) is { } best)
+                            {
+                                <span>Your best: <strong>@Format.Speedup(best)</strong></span>
+                                @if (best >= manifest.Target) { <span class="chip chip-done">✓ Target reached</span> }
+                            }
+                            else
+                            {
+                                <span class="muted">Edit the code, then press <em>Benchmark</em> to compare with the original.</span>
+                            }
+                        </div>
+                    </div>
+                    @if (exerciseMessage is not null)
+                    {
+                        <div class="exercise-message @(exerciseSuccess ? "success" : "")">@exerciseMessage</div>
+                    }
+                }
+
                 <section class="explainer">
                     <div class="explainer-head">
-                        <span class="eyebrow">@(level == 1 ? "Original" : $"Level {level} of {variant.Levels.Count}")</span>
-                        <span class="complexity">@CurrentLevel.Complexity</span>
+                        <span class="eyebrow">@ExplainerEyebrow</span>
+                        @if (!string.IsNullOrEmpty(step.Complexity) && !IsLocked(step))
+                        {
+                            <span class="complexity">@step.Complexity</span>
+                        }
                     </div>
-                    <h2>@CurrentLevel.Title</h2>
-                    <MarkdownView Markdown="@levelMarkdown" />
+                    <h2>@step.Title</h2>
+
+                    @if (IsLocked(step))
+                    {
+                        <div class="reveal-gate">
+                            <p>
+                                The reference solution shows one way to reach the target, fix by fix, with how much each one contributed.
+                                Try it yourself first: you learn far more from a first attempt than from reading an answer.
+                            </p>
+                            @if (confirmReveal)
+                            {
+                                <p><strong>Reveal it now?</strong> You can still keep working on your own code afterwards.</p>
+                                <button class="btn btn-primary" @onclick="RevealAsync">Yes, show the reference</button>
+                                <button class="btn btn-ghost" @onclick="() => confirmReveal = false">Not yet</button>
+                            }
+                            else
+                            {
+                                <button class="btn" @onclick="() => confirmReveal = true">Reveal the reference solution</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        @if (step.Level?.Diagram is { Count: > 0 } diagram)
+                        {
+                            <DiagramView Types="@diagram" />
+                        }
+                        <MarkdownView Markdown="@stepMarkdown" />
+                    }
+
+                    @if (step.Kind == StepKind.Change && manifest.ChangeRequest is { } change)
+                    {
+                        <div class="change-designs">
+                            <span class="context-label">Work on</span>
+                            <div class="segmented" role="group" aria-label="Design">
+                                @for (var d = 0; d < change.Starts.Count; d++)
+                                {
+                                    var index = d;
+                                    <button class="@(d == designIndex ? "active" : "")" aria-pressed="@(d == designIndex)" disabled="@busy"
+                                            @onclick="() => SwitchDesignAsync(index)">@change.Starts[d].Label</button>
+                                }
+                            </div>
+                            @if (Progress.IsRevealed(ChangeRevealKey))
+                            {
+                                <button class="btn btn-ghost" disabled="@busy" @onclick="LoadWorkedAnswerAsync" title="Replace this design's code with the worked answer (Reset brings yours back to the start)">Load the worked answer</button>
+                            }
+                            else if (confirmReveal)
+                            {
+                                <button class="btn btn-ghost" @onclick="RevealAsync">Yes, unlock the worked answers</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-ghost" @onclick="() => confirmReveal = true">Stuck? Unlock the worked answers</button>
+                            }
+                        </div>
+                    }
                 </section>
 
                 <nav class="pager">
-                    @if (level > 1)
+                    @if (StepIndex > 0)
                     {
-                        <button class="btn" disabled="@busy" @onclick="() => GoToLevelAsync(level - 1)">← Level @(level - 1)</button>
+                        <button class="btn" disabled="@busy" @onclick="() => GoToStepAsync(steps[StepIndex - 1])">← @steps[StepIndex - 1].Kicker</button>
                     }
                     <span></span>
-                    @if (level < variant.Levels.Count)
+                    @if (StepIndex < steps.Count - 1 && !(manifest.IsExercise && step.Kind == StepKind.Level))
                     {
-                        <button class="btn btn-primary" disabled="@busy" @onclick="() => GoToLevelAsync(level + 1)">Next: level @(level + 1) →</button>
+                        var nextStep = steps[StepIndex + 1];
+                        <button class="btn btn-primary" disabled="@busy" @onclick="() => GoToStepAsync(nextStep)">Next: @nextStep.Kicker.ToLowerInvariant() →</button>
                     }
                 </nav>
 
-                @if (level == variant.Levels.Count)
+                @if (ShowWrapUp)
                 {
-                    <MarkdownView Markdown="@takeaways" Class="takeaways" />
-                    @if (nextLesson is not null)
+                    @if (!manifest.IsExercise || step.Kind == StepKind.Reference)
                     {
-                        <a class="next-lesson" href="lessons/@nextLesson.Id">
-                            <span class="eyebrow">Next lesson</span>
-                            <strong>@nextLesson.Title</strong>
-                            <span>@nextLesson.Summary</span>
+                        <MarkdownView Markdown="@takeaways" Class="takeaways" />
+                    }
+
+                    @if (step.Kind == StepKind.Level && steps.FirstOrDefault(s => s.Kind == StepKind.Change) is { } changeStep)
+                    {
+                        <button class="change-teaser" @onclick="() => GoToStepAsync(changeStep)">
+                            <span class="eyebrow">Optional · change request</span>
+                            <strong>@changeStep.Title</strong>
+                            <span>Implement the same feature in two of these designs and compare what each one asked of you, and how fast each stays.</span>
+                        </button>
+                    }
+
+                    @if (map is not null && map.IsBranchPoint(Id))
+                    {
+                        <div class="choose-track">
+                            <span class="eyebrow">You've finished the foundations</span>
+                            <strong>Choose your track</strong>
+                            <p>Every track builds on what you've just learned. You can take more than one.</p>
+                            <div class="choose-track-list">
+                                @foreach (var track in map.Tracks)
+                                {
+                                    <a class="track-mini track-@track.Accent" href="path/@track.Id">
+                                        <strong>@track.Title</strong>
+                                        <span>@track.Tagline</span>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (next.Lesson is not null)
+                    {
+                        <a class="next-lesson" href="@LessonHref(next.Lesson.Id, next.Path?.Id)">
+                            <span class="eyebrow">Next@(next.Path is not null && next.Path != placement?.Path ? $" · {next.Path.Title}" : "")</span>
+                            <strong>@next.Lesson.Title</strong>
+                            <span>@next.Lesson.Summary</span>
+                        </a>
+                    }
+                    else if (placement is not null)
+                    {
+                        <a class="next-lesson" href="path/@placement.Path.Id">
+                            <span class="eyebrow">End of @placement.Path.Title</span>
+                            <strong>Back to the track overview</strong>
+                            <span>See what you've completed, or pick another track from the curriculum.</span>
                         </a>
                     }
                 }
@@ -115,73 +300,105 @@ else
                 <div class="workbench-backdrop" @onclick="() => expanded = false"></div>
             }
             <section class="workbench @(expanded ? "expanded" : "")" aria-label="Code workbench" @onkeydown="OnWorkbenchKey">
-                <div class="wb-card">
-                    <div class="wb-tabs" role="tablist">
-                        <button role="tab" aria-selected="@(tab == Tab.Code)" class="@(tab == Tab.Code ? "active" : "")" @onclick="() => SetTab(Tab.Code)">
-                            @SolutionFileName@if (State.Edits.ContainsKey(EditKey(level))) { <span class="dot" title="Edited"></span> }
-                        </button>
-                        <button role="tab" aria-selected="@(tab == Tab.Harness)" class="@(tab == Tab.Harness ? "active" : "")" @onclick="() => SetTab(Tab.Harness)">@HarnessFileName <span class="muted">(read-only)</span></button>
-                        @if (level > 1)
+                @if (IsLocked(step))
+                {
+                    <div class="wb-card wb-locked">
+                        <p>🔒 The reference solution is hidden until you reveal it.</p>
+                        <button class="btn" @onclick="() => GoToStepAsync(steps[0])">← Back to your code</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="wb-card">
+                        <div class="wb-tabs" role="tablist">
+                            @foreach (var name in fileNames)
+                            {
+                                var file = name;
+                                <button role="tab" aria-selected="@(tab == file)" class="@(tab == file ? "active" : "")" @onclick="() => SetTabAsync(file)">
+                                    @file@if (State.Edits.ContainsKey(EditKey(CurrentSlot, file))) { <span class="dot" title="Edited"></span> }
+                                </button>
+                            }
+                            <button role="tab" aria-selected="@(tab == HarnessTab)" class="@(tab == HarnessTab ? "active" : "")" @onclick="() => SetTabAsync(HarnessTab)">@LessonLayout.HarnessFileName(language) <span class="muted">(read-only)</span></button>
+                            @if (DiffLabel is { } diffLabel)
+                            {
+                                <button role="tab" aria-selected="@(tab == DiffTab)" class="@(tab == DiffTab ? "active" : "")" @onclick="() => SetTabAsync(DiffTab)">@diffLabel</button>
+                            }
+                            <button class="wb-expand" aria-pressed="@expanded" @onclick="() => expanded = !expanded"
+                                    title="@(expanded ? "Exit full screen (Esc)" : "Full screen")">
+                                <span aria-hidden="true">@(expanded ? "⤡" : "⤢")</span> @(expanded ? "Exit full screen" : "Full screen")
+                            </button>
+                        </div>
+
+                        @for (var f = 0; f < fileNames.Count; f++)
                         {
-                            <button role="tab" aria-selected="@(tab == Tab.Diff)" class="@(tab == Tab.Diff ? "active" : "")" @onclick="() => SetTab(Tab.Diff)">Changes from level @(level - 1)</button>
+                            var index = f;
+                            var file = fileNames[f];
+                            <div class="wb-pane" hidden="@(tab != file)" @key="@($"{loadedKey}/{file}")">
+                                <CodeEditor @ref="editorRefs[index]" Value="@initial.GetValueOrDefault(file, "")" Language="@language" Height="var(--editor-height)"
+                                            Markers="@(CurrentRun?.ErrorLinesIn(file).ToArray() ?? [])"
+                                            OnRun="RunAsync" OnEdit="() => MarkEdited(file)" />
+                            </div>
                         }
-                        <button class="wb-expand" aria-pressed="@expanded" @onclick="() => expanded = !expanded"
-                                title="@(expanded ? "Exit full screen (Esc)" : "Full screen")">
-                            <span aria-hidden="true">@(expanded ? "⤡" : "⤢")</span> @(expanded ? "Exit full screen" : "Full screen")
-                        </button>
+                        <div class="wb-pane" hidden="@(tab != HarnessTab)" @key="@($"{loadedKey}/harness")">
+                            <CodeEditor Value="@harness" Language="@language" ReadOnly="true" Height="var(--editor-height)" />
+                        </div>
+                        @if (tab == DiffTab)
+                        {
+                            <div class="wb-pane wb-diff">
+                                @foreach (var (file, before, after) in diffs)
+                                {
+                                    @if (diffs.Count > 1)
+                                    {
+                                        <div class="diff-file">@file @(before == after ? "· no changes" : "")</div>
+                                    }
+                                    <DiffView Before="@before" After="@after" Language="@language" />
+                                }
+                            </div>
+                        }
+
+                        <div class="wb-toolbar">
+                            <button class="btn btn-primary" disabled="@busy" @onclick="RunAsync" title="Ctrl+Enter">▶ Run</button>
+                            <button class="btn" disabled="@busy" @onclick="BenchmarkAsync">@BenchmarkLabel</button>
+                            @if (busy)
+                            {
+                                <button class="btn btn-ghost" @onclick="StopAsync">■ Stop</button>
+                            }
+                            <span class="spacer"></span>
+                            <label class="size-picker">
+                                <span>n =</span>
+                                <select value="@size" disabled="@busy" @onchange="OnSizeChanged" aria-label="Input size">
+                                    @foreach (var s in variant.Sizes)
+                                    {
+                                        <option value="@s">@Format.Number(s) @(s == variant.DefaultSize ? "(default)" : "")</option>
+                                    }
+                                </select>
+                                <span class="muted size-label" title="@variant.SizeLabel">@variant.SizeLabel</span>
+                            </label>
+                            <button class="btn btn-ghost" disabled="@(busy || !IsEdited(step))" @onclick="ResetAsync" title="Restore this step's original code">Reset</button>
+                        </div>
+
+                        <OutputPanel Outcome="@CurrentRun" Status="@(benchRunning is null ? status : null)" FrameBudget="@manifest.FrameBudget" MultiFile="@(fileNames.Count > 1)" />
                     </div>
 
-                    <div class="wb-pane" hidden="@(tab != Tab.Code)">
-                        <CodeEditor @ref="editor" Value="@initialCode" Language="@language" Height="var(--editor-height)" OnRun="RunAsync" OnEdit="MarkEdited" />
-                    </div>
-                    <div class="wb-pane" hidden="@(tab != Tab.Harness)">
-                        <CodeEditor @ref="harnessEditor" Value="@harness" Language="@language" ReadOnly="true" Height="var(--editor-height)" />
-                    </div>
-                    @if (tab == Tab.Diff && level > 1)
+                    @if (benchRows.Count > 0)
                     {
-                        <div class="wb-pane wb-diff">
-                            <DiffView Before="@previousCode" After="@originalCode" Language="@language" />
+                        <div class="wb-card bench-card">
+                            <div class="bench-head">
+                                <h3>@benchTitle</h3>
+                                <span class="muted">n = @Format.Number(benchSize) · @Languages.DisplayName(language)@(language == Languages.CSharp ? " on the .NET WebAssembly runtime" : "")</span>
+                            </div>
+                            @if (benchRunning is not null && status is not null)
+                            {
+                                <div class="output-status"><span class="spinner" aria-hidden="true"></span>@status</div>
+                            }
+                            @if (expectedNote is not null)
+                            {
+                                <p class="fineprint">@expectedNote</p>
+                            }
+                            <BenchmarkChart Rows="@benchRows" Current="@benchCurrent" Running="@benchRunning" FrameBudget="@manifest.FrameBudget" />
+                            <p class="fineprint">Bars show the median time per call. Your browser, CPU and other open tabs affect the numbers; the <em>ratios</em> are what matter. <a href="about#measuring">How we measure</a></p>
                         </div>
                     }
-
-                    <div class="wb-toolbar">
-                        <button class="btn btn-primary" disabled="@busy" @onclick="RunAsync" title="Ctrl+Enter">▶ Run</button>
-                        <button class="btn" disabled="@busy" @onclick="BenchmarkAllAsync">Benchmark all levels</button>
-                        @if (busy)
-                        {
-                            <button class="btn btn-ghost" @onclick="StopAsync">■ Stop</button>
-                        }
-                        <span class="spacer"></span>
-                        <label class="size-picker">
-                            <span>n =</span>
-                            <select value="@size" disabled="@busy" @onchange="OnSizeChanged" aria-label="Input size">
-                                @foreach (var s in variant.Sizes)
-                                {
-                                    <option value="@s">@Format.Number(s) @(s == variant.DefaultSize ? "(default)" : "")</option>
-                                }
-                            </select>
-                            <span class="muted size-label">@variant.SizeLabel</span>
-                        </label>
-                        <button class="btn btn-ghost" disabled="@(busy || !State.Edits.ContainsKey(EditKey(level)))" @onclick="ResetAsync" title="Restore this level's original code">Reset</button>
-                    </div>
-
-                    <OutputPanel Outcome="@CurrentRun" Status="@(benchRunning is null ? status : null)" />
-                </div>
-
-                @if (benchResults.Count > 0 || benchRunning is not null)
-                {
-                    <div class="wb-card bench-card">
-                        <div class="bench-head">
-                            <h3>Every level, same input</h3>
-                            <span class="muted">n = @Format.Number(benchSize) · @Languages.DisplayName(language)@(language == Languages.CSharp ? " on the .NET WebAssembly runtime" : "")</span>
-                        </div>
-                        @if (benchRunning is not null && status is not null)
-                        {
-                            <div class="output-status"><span class="spinner" aria-hidden="true"></span>@status</div>
-                        }
-                        <BenchmarkChart Titles="@variant.Levels.Select(l => l.Title).ToList()" Results="@benchResults" Current="@level" Running="@benchRunning" />
-                        <p class="fineprint">Bars show the median time per call. Your browser, CPU and other open tabs affect the numbers; the <em>ratios</em> are what matter. <a href="about#measuring">How we measure</a></p>
-                    </div>
                 }
             </section>
         </div>
@@ -189,55 +406,150 @@ else
 }
 
 @code {
-    enum Tab { Code, Harness, Diff }
+    enum StepKind { Level, Reference, Change }
+
+    /// <summary>A step along the top: a level, a checkpoint's hidden reference, or the change request.</summary>
+    sealed record Step(string Key, string Kicker, string Title, string Complexity, string Markdown, StepKind Kind, LessonLevel? Level);
+
+    /// <summary>The code the editors hold: where it comes from, which harness runs it, and where edits are saved.</summary>
+    sealed record Slot(string Key, string Source, bool UsesChangeHarness);
+
+    const string HarnessTab = "\0harness";
+    const string DiffTab = "\0diff";
 
     [Parameter] public string Id { get; set; } = "";
     [SupplyParameterFromQuery(Name = "lang")] public string? LangQuery { get; set; }
     [SupplyParameterFromQuery(Name = "level")] public int? LevelQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "step")] public string? StepQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "path")] public string? PathQuery { get; set; }
 
-    CodeEditor? editor;
-    CodeEditor? harnessEditor;
     LessonManifest? manifest;
     LessonVariant? variant;
-    LessonManifest? nextLesson;
+    CurriculumMap? map;
+    Placement? placement;
+    List<Prerequisite> prereqs = [];
+    List<RelatedLesson> related = [];
+    (LessonManifest? Lesson, CurriculumPath? Path) next;
     bool notFound;
 
     string language = Languages.CSharp;
-    int level = 1;
+    List<Step> steps = [];
+    Step? step;
+    int designIndex;
     int size;
-    Tab tab = Tab.Code;
+    string tab = "";
 
-    string? intro, takeaways, levelMarkdown;
-    string harness = "", originalCode = "", previousCode = "", initialCode = "";
+    IReadOnlyList<string> fileNames = [];
+    CodeEditor?[] editorRefs = [];
+    Dictionary<string, string> pristine = [];
+    Dictionary<string, string> initial = [];
+    Dictionary<string, string>? previousLevel;
+    List<(string File, string Before, string After)> diffs = [];
+    string? intro, takeaways, stepMarkdown;
+    string harness = "";
 
     readonly Dictionary<string, RunOutcome> runs = [];
-    List<LevelResult> benchResults = [];
-    int benchSize;
+    readonly Dictionary<string, RunOutcome> originalCache = [];
+    List<BenchRow> benchRows = [];
+    string benchTitle = "";
+    int benchSize, benchCurrent = -1;
     int? benchRunning;
+    string? expectedNote;
     string? status;
-    bool busy;
+    string? exerciseMessage;
+    bool exerciseSuccess;
+    bool busy, expanded, confirmReveal;
     string? loadedKey;
 
-    LessonLevel CurrentLevel => variant!.Levels[level - 1];
-    string SolutionFileName => language == Languages.CSharp ? "Solution.cs" : "solution.js";
-    string HarnessFileName => language == Languages.CSharp ? "Harness.cs" : "harness.js";
-    string EditKey(int n) => $"{Id}/{language}/{n}";
-    RunOutcome? CurrentRun => runs.GetValueOrDefault($"{EditKey(level)}/{size}");
+    int StepIndex => step is null ? 0 : steps.IndexOf(step);
+    Slot CurrentSlot => SlotFor(step!, designIndex);
+    RunOutcome? CurrentRun => step is null ? null : runs.GetValueOrDefault($"{SlotPrefix(CurrentSlot)}/{size}");
+    string ChangeRevealKey => $"{Id}/change";
+    string ReferenceRevealKey => $"{Id}/reference";
+
+    bool IsLocked(Step s) => s.Kind == StepKind.Reference && !Progress.IsRevealed(ReferenceRevealKey);
+
+    /// <summary>The wrap-up (takeaways, next lesson) appears at the end of what the learner does here.</summary>
+    bool ShowWrapUp => step is not null && manifest is not null && (manifest.IsExercise
+        || step.Kind == StepKind.Change
+        || step == steps.LastOrDefault(s => s.Kind == StepKind.Level));
+
+    string ExplainerEyebrow => step!.Kind switch
+    {
+        StepKind.Reference => "Reference solution",
+        StepKind.Change => "Change request",
+        _ when manifest!.IsExercise => LessonKinds.DisplayName(manifest.Kind),
+        _ when StepIndex == 0 => "Original",
+        _ => $"Level {StepIndex + 1} of {steps.Count(s => s.Kind == StepKind.Level)}",
+    };
+
+    string BenchmarkLabel => step!.Kind == StepKind.Change ? "Benchmark both designs"
+        : manifest!.IsExercise ? "Benchmark vs. the original"
+        : "Benchmark all levels";
+
+    string? DiffLabel => step!.Kind switch
+    {
+        StepKind.Level when !manifest!.IsExercise => StepIndex > 0 ? $"Changes from level {StepIndex}" : null,
+        StepKind.Level or StepKind.Change => "Your changes",
+        _ => null,
+    };
+
+    Slot SlotFor(Step s, int design)
+    {
+        if (s.Kind == StepKind.Change)
+        {
+            var start = manifest!.ChangeRequest!.Starts[design];
+            return new Slot($"change{design}", start.From, true);
+        }
+        return new Slot(s.Key, s.Level!.File, false);
+    }
+
+    string SlotPrefix(Slot slot) => $"{Id}/{language}/{slot.Key}";
+    string EditKey(Slot slot, string file) => $"{SlotPrefix(slot)}/{file}";
+
+    bool IsEdited(Step s)
+    {
+        if (manifest is null) return false;
+        var designs = s.Kind == StepKind.Change ? manifest.ChangeRequest!.Starts.Count : 1;
+        for (var d = 0; d < designs; d++)
+            if (fileNames.Any(f => State.Edits.ContainsKey(EditKey(SlotFor(s, d), f)))) return true;
+        return false;
+    }
+
+    string LessonHref(string lessonId, string? pathId) => pathId is null ? $"lessons/{lessonId}" : $"lessons/{lessonId}?path={pathId}";
+
+    protected override void OnInitialized() => Progress.Changed += OnProgressChanged;
+    public void Dispose() => Progress.Changed -= OnProgressChanged;
+    void OnProgressChanged() => InvokeAsync(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
+        await Progress.EnsureLoadedAsync();
         if (manifest?.Id != Id)
         {
             manifest = await Lessons.GetAsync(Id);
             notFound = manifest is null;
             if (manifest is null) return;
-            var all = await Lessons.GetAllAsync();
-            var index = all.ToList().FindIndex(l => l.Id == Id);
-            nextLesson = index >= 0 && index + 1 < all.Count ? all[index + 1] : null;
+            map = await Lessons.GetMapAsync();
             intro = await Lessons.GetTextAsync(Id, "intro.md");
             takeaways = await Lessons.GetTextAsync(Id, "takeaways.md");
             runs.Clear();
-            benchResults = [];
+            originalCache.Clear();
+            benchRows = [];
+            designIndex = 0;
+            exerciseMessage = null;
+            loadedKey = null;
+        }
+
+        // Curriculum context: the path in the URL, else the track the learner follows, else where it's taught.
+        var pathId = PathQuery ?? (Progress.Track is { } t && map!.Placements(Id).Any(p => p.Path.Id == t) ? t : null);
+        placement = map!.PlacementFor(Id, pathId);
+        if (placement is not null)
+        {
+            prereqs = map.Prerequisites(manifest, placement.Path);
+            related = map.Related(manifest, placement.Path);
+            next = map.Next(Id, placement.Path);
+            if (!map.IsStage(placement.Path)) await Progress.SetTrackAsync(placement.Path.Id);
         }
 
         var requested = LangQuery ?? State.PreferredLanguage;
@@ -245,64 +557,145 @@ else
         if (newLanguage != language)
         {
             language = newLanguage;
-            benchResults = [];
+            benchRows = [];
         }
         variant = manifest.Variants[language];
-        level = Math.Clamp(LevelQuery ?? 1, 1, variant.Levels.Count);
+        fileNames = LessonLayout.FileNames(variant, language);
+        if (editorRefs.Length != fileNames.Count) editorRefs = new CodeEditor?[fileNames.Count];
         if (size == 0 || !variant.Sizes.Contains(size)) size = variant.DefaultSize;
 
-        var key = $"{Id}/{language}/{level}";
+        BuildSteps();
+        var key = StepQuery ?? LevelQuery?.ToString() ?? "1";
+        step = steps.FirstOrDefault(s => s.Key == key) ?? steps[0];
+        await LoadStepAsync();
+    }
+
+    void BuildSteps()
+    {
+        steps = [];
+        var visible = variant!.Levels.Where(l => !l.Hidden).ToList();
+        for (var i = 0; i < visible.Count; i++)
+        {
+            var l = visible[i];
+            var kicker = manifest!.IsExercise ? "Your task" : i == 0 ? "Original" : $"Level {i + 1}";
+            steps.Add(new Step((i + 1).ToString(), kicker, l.Title, l.Complexity, $"{language}/{l.File}.md", StepKind.Level, l));
+        }
+        var hidden = variant.Levels.Where(l => l.Hidden).ToList();
+        for (var i = 0; i < hidden.Count; i++)
+        {
+            var l = hidden[i];
+            steps.Add(new Step(i == 0 ? "reference" : $"reference{i + 1}", "Reference", l.Title, l.Complexity, $"{language}/{l.File}.md", StepKind.Reference, l));
+        }
+        if (manifest!.ChangeRequest is { Starts.Count: > 0 } change && language == Languages.CSharp)
+            steps.Add(new Step("change", "Change request", change.Title, "", LessonLayout.ChangeMarkdownPath(language), StepKind.Change, null));
+    }
+
+    async Task LoadStepAsync()
+    {
+        var slot = CurrentSlot;
+        var key = SlotPrefix(slot) + (IsLocked(step!) ? "/locked" : "");
         if (key == loadedKey) return;
         loadedKey = key;
+        confirmReveal = false;
 
-        harness = await Lessons.GetHarnessAsync(Id, language);
-        originalCode = await Lessons.GetCodeAsync(Id, language, CurrentLevel.File);
-        previousCode = level > 1 ? await Lessons.GetCodeAsync(Id, language, variant.Levels[level - 2].File) : "";
-        levelMarkdown = await Lessons.GetTextAsync(Id, $"{language}/{CurrentLevel.File}.md");
-        initialCode = State.Edits.GetValueOrDefault(EditKey(level)) ?? originalCode;
-        if (tab == Tab.Diff && level == 1) tab = Tab.Code;
+        stepMarkdown = IsLocked(step!) ? null : await Lessons.GetTextAsync(Id, step!.Markdown);
+        if (IsLocked(step!)) return;
 
-        if (editor is not null) await editor.SetValueAsync(initialCode, language);
-        if (harnessEditor is not null) await harnessEditor.SetValueAsync(harness, language);
-        if (CurrentRun is { } previous && editor is not null) await editor.SetErrorLinesAsync(previous.ErrorLines);
+        harness = slot.UsesChangeHarness
+            ? await Lessons.GetTextAsync(Id, LessonLayout.ChangeHarnessPath(language))
+            : await Lessons.GetHarnessAsync(Id, language);
+        pristine = (await Lessons.GetCodeFilesAsync(Id, variant!, language, slot.Source)).ToDictionary(f => f.Path, f => f.Text);
+        initial = fileNames.ToDictionary(f => f, f => State.Edits.GetValueOrDefault(EditKey(slot, f)) is { Length: > 0 } e ? e : pristine[f]);
+
+        previousLevel = null;
+        if (step.Kind == StepKind.Level && !manifest!.IsExercise && StepIndex > 0)
+        {
+            var before = steps[StepIndex - 1].Level!.File;
+            previousLevel = (await Lessons.GetCodeFilesAsync(Id, variant!, language, before)).ToDictionary(f => f.Path, f => f.Text);
+        }
+
+        if (tab is not (HarnessTab or DiffTab) && !fileNames.Contains(tab)) tab = fileNames[0];
+        if (tab == DiffTab) await ComputeDiffsAsync();
+
+        // Opening the last level of a lesson counts as finishing it; exercises are finished by reaching the target.
+        if (!manifest!.IsExercise && step == steps.LastOrDefault(s => s.Kind == StepKind.Level))
+            await Progress.MarkCompleteAsync(Id);
     }
 
-    async Task SaveEditAsync()
+    async Task SaveEditsAsync()
     {
-        if (editor is null || variant is null) return;
-        var code = await editor.GetValueAsync();
-        if (code == originalCode) State.Edits.Remove(EditKey(level));
-        else State.Edits[EditKey(level)] = code;
+        if (step is null || IsLocked(step)) return;
+        var slot = CurrentSlot;
+        for (var i = 0; i < fileNames.Count; i++)
+        {
+            if (editorRefs[i] is not { } editor) continue;
+            var code = await editor.GetValueAsync();
+            var file = fileNames[i];
+            if (code == pristine.GetValueOrDefault(file)) State.Edits.Remove(EditKey(slot, file));
+            else State.Edits[EditKey(slot, file)] = code;
+        }
     }
 
-    void MarkEdited()
+    void MarkEdited(string file)
     {
         // Re-render only the first time, to show the "edited" marker; not on every keystroke.
-        if (State.Edits.ContainsKey(EditKey(level))) return;
-        State.Edits[EditKey(level)] = "";
+        var key = EditKey(CurrentSlot, file);
+        if (State.Edits.ContainsKey(key)) return;
+        State.Edits[key] = "";
         StateHasChanged();
     }
 
-    async Task GoToLevelAsync(int n)
+    async Task GoToStepAsync(Step s)
     {
-        await SaveEditAsync();
-        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["level"] = n == 1 ? null : n, ["lang"] = LangQuery }));
+        await SaveEditsAsync();
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["step"] = s == steps[0] ? null : s.Key,
+            ["level"] = null,
+            ["lang"] = LangQuery,
+            ["path"] = PathQuery,
+        }));
     }
 
     async Task SwitchLanguageAsync(string lang)
     {
-        await SaveEditAsync();
+        await SaveEditsAsync();
         State.PreferredLanguage = lang;
         Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["lang"] = lang == Languages.CSharp ? null : lang,
-            ["level"] = LevelQuery,
         }));
     }
 
-    void SetTab(Tab t) => tab = t;
+    async Task SwitchDesignAsync(int index)
+    {
+        if (index == designIndex) return;
+        await SaveEditsAsync();
+        designIndex = index;
+        await LoadStepAsync();
+    }
 
-    bool expanded;
+    async Task SetTabAsync(string t)
+    {
+        tab = t;
+        if (t == DiffTab) await ComputeDiffsAsync();
+    }
+
+    async Task ComputeDiffsAsync()
+    {
+        diffs = [];
+        for (var i = 0; i < fileNames.Count; i++)
+        {
+            var file = fileNames[i];
+            if (previousLevel is not null)
+                diffs.Add((file, previousLevel.GetValueOrDefault(file, ""), pristine.GetValueOrDefault(file, "")));
+            else
+            {
+                var current = editorRefs[i] is { } e ? await e.GetValueAsync() : initial.GetValueOrDefault(file, "");
+                diffs.Add((file, pristine.GetValueOrDefault(file, ""), current));
+            }
+        }
+    }
 
     void OnWorkbenchKey(KeyboardEventArgs e)
     {
@@ -316,13 +709,41 @@ else
 
     async Task ResetAsync()
     {
-        State.Edits.Remove(EditKey(level));
-        runs.Remove($"{EditKey(level)}/{size}");
-        if (editor is not null)
+        var slot = CurrentSlot;
+        foreach (var file in fileNames) State.Edits.Remove(EditKey(slot, file));
+        runs.Remove($"{SlotPrefix(slot)}/{size}");
+        for (var i = 0; i < fileNames.Count; i++)
         {
-            await editor.SetValueAsync(originalCode, language);
+            if (editorRefs[i] is not { } editor) continue;
+            await editor.SetValueAsync(pristine[fileNames[i]], language);
             await editor.SetErrorLinesAsync([]);
         }
+    }
+
+    async Task LoadWorkedAnswerAsync()
+    {
+        var start = manifest!.ChangeRequest!.Starts[designIndex];
+        var answer = await Lessons.GetCodeFilesAsync(Id, variant!, language, LessonLayout.ChangeReferenceFile(start.Reference));
+        var slot = CurrentSlot;
+        for (var i = 0; i < fileNames.Count; i++)
+        {
+            var text = answer.First(f => f.Path == fileNames[i]).Text;
+            State.Edits[EditKey(slot, fileNames[i])] = text;
+            if (editorRefs[i] is { } editor) await editor.SetValueAsync(text, language);
+        }
+    }
+
+    async Task RevealAsync()
+    {
+        confirmReveal = false;
+        if (step!.Kind == StepKind.Change)
+        {
+            await Progress.RevealAsync(ChangeRevealKey);
+            return;
+        }
+        await Progress.RevealAsync(ReferenceRevealKey);
+        loadedKey = null;
+        await LoadStepAsync();
     }
 
     void SetStatus(string message)
@@ -331,28 +752,42 @@ else
         StateHasChanged();
     }
 
-    async Task<string> CodeForLevelAsync(int n) =>
-        n == level && editor is not null
-            ? await editor.GetValueAsync()
-            : State.Edits.GetValueOrDefault(EditKey(n)) is { Length: > 0 } edited
-                ? edited
-                : await Lessons.GetCodeAsync(Id, language, variant!.Levels[n - 1].File);
+    /// <summary>The code of any slot: the open editors for the current one, else saved edits or the original.</summary>
+    async Task<List<SourceFile>> FilesForAsync(Slot slot, bool pristineOnly = false)
+    {
+        if (!pristineOnly && slot == CurrentSlot && editorRefs.All(e => e is not null))
+        {
+            var list = new List<SourceFile>();
+            for (var i = 0; i < fileNames.Count; i++) list.Add(new SourceFile(fileNames[i], await editorRefs[i]!.GetValueAsync()));
+            return list;
+        }
+        var files = await Lessons.GetCodeFilesAsync(Id, variant!, language, slot.Source);
+        if (pristineOnly) return files;
+        return [.. files.Select(f => State.Edits.GetValueOrDefault(EditKey(slot, f.Path)) is { Length: > 0 } e ? f with { Text = e } : f)];
+    }
+
+    async Task<string> HarnessForAsync(Slot slot) => slot.UsesChangeHarness
+        ? await Lessons.GetTextAsync(Id, LessonLayout.ChangeHarnessPath(language))
+        : await Lessons.GetHarnessAsync(Id, language);
+
+    bool SlotEdited(Slot slot) => fileNames.Any(f => State.Edits.ContainsKey(EditKey(slot, f)));
 
     async Task RunAsync()
     {
-        if (busy || variant is null) return;
-        await SaveEditAsync();
-        tab = Tab.Code;
+        if (busy || variant is null || step is null || IsLocked(step)) return;
+        await SaveEditsAsync();
+        if (tab is HarnessTab or DiffTab) tab = fileNames[0];
         busy = true;
-        var key = $"{EditKey(level)}/{size}";
+        var slot = CurrentSlot;
+        var key = $"{SlotPrefix(slot)}/{size}";
         runs.Remove(key);
         SetStatus("Starting…");
         try
         {
-            var code = await CodeForLevelAsync(level);
-            var outcome = await Runner.RunLessonAsync(language, code, harness, size, SetStatus);
+            var outcome = await Runner.RunLessonAsync(language, await FilesForAsync(slot), harness, size, SetStatus);
             runs[key] = outcome;
-            if (editor is not null) await editor.SetErrorLinesAsync(outcome.ErrorLines);
+            for (var i = 0; i < fileNames.Count; i++)
+                if (editorRefs[i] is { } editor) await editor.SetErrorLinesAsync(outcome.ErrorLinesIn(fileNames[i]));
         }
         finally
         {
@@ -361,26 +796,85 @@ else
         }
     }
 
-    async Task BenchmarkAllAsync()
+    /// <summary>One row to measure: what it's called, which code, and whether to reuse a cached original.</summary>
+    sealed record BenchPlan(string Label, string Title, Slot Slot, bool Pristine, bool CacheOriginal = false);
+
+    async Task BenchmarkAsync()
     {
-        if (busy || variant is null) return;
-        await SaveEditAsync();
+        if (busy || variant is null || step is null || IsLocked(step)) return;
+        await SaveEditsAsync();
         busy = true;
-        benchResults = [];
         benchSize = size;
+        expectedNote = null;
+        exerciseMessage = null;
+        var plans = new List<BenchPlan>();
+        string? expected = null;
+
+        if (step.Kind == StepKind.Change)
+        {
+            var change = manifest!.ChangeRequest!;
+            benchTitle = "Both designs, after the change";
+            for (var d = 0; d < change.Starts.Count; d++)
+                plans.Add(new BenchPlan(change.Starts[d].Label, SlotEdited(SlotFor(step, d)) ? "Your change" : "Not changed yet", SlotFor(step, d), false));
+            benchCurrent = designIndex;
+        }
+        else if (manifest!.IsExercise)
+        {
+            benchTitle = "Your code vs. the original";
+            var start = SlotFor(steps[0], 0);
+            plans.Add(new BenchPlan("Original", steps[0].Title, start, true, CacheOriginal: true));
+            if (SlotEdited(start)) plans.Add(new BenchPlan("Your code", "Your version", start, false));
+            if (Progress.IsRevealed(ReferenceRevealKey))
+                foreach (var r in steps.Where(s => s.Kind == StepKind.Reference))
+                    plans.Add(new BenchPlan("Reference", r.Title, SlotFor(r, 0), false));
+            benchCurrent = step.Kind == StepKind.Level ? (plans.Count > 1 && plans[1].Label == "Your code" ? 1 : 0) : plans.Count - 1;
+        }
+        else
+        {
+            benchTitle = "Every level, same input";
+            var levels = steps.Where(s => s.Kind == StepKind.Level).ToList();
+            foreach (var s in levels)
+                plans.Add(new BenchPlan(s == levels[0] ? "Original" : $"Level {levels.IndexOf(s) + 1}", s.Title, SlotFor(s, 0), false));
+            benchCurrent = levels.IndexOf(step);
+        }
+
+        benchRows = [.. plans.Select(p => new BenchRow(p.Label, p.Title, !p.Pristine && SlotEdited(p.Slot), null))];
         try
         {
-            for (var n = 1; n <= variant.Levels.Count; n++)
+            if (step.Kind == StepKind.Change)
             {
-                benchRunning = n;
-                SetStatus($"Benchmarking level {n} of {variant.Levels.Count}…");
-                var code = await CodeForLevelAsync(n);
-                var edited = State.Edits.GetValueOrDefault(EditKey(n)) is { Length: > 0 } e && e != await Lessons.GetCodeAsync(Id, language, variant.Levels[n - 1].File);
-                var outcome = await Runner.RunLessonAsync(language, code, harness, size, s => SetStatus($"Level {n}: {s}"));
-                if (outcome.Error == "Stopped.") break;
-                benchResults = [.. benchResults, new LevelResult(n, variant.Levels[n - 1].Title, edited, outcome)];
-                runs[$"{EditKey(n)}/{size}"] = outcome;
+                // What a correct change produces: the first design's worked answer.
+                SetStatus("Working out the expected result…");
+                var answer = await Lessons.GetCodeFilesAsync(Id, variant, language, LessonLayout.ChangeReferenceFile(manifest.ChangeRequest!.Starts[0].Reference));
+                var reference = await Runner.RunLessonAsync(language, answer, await HarnessForAsync(SlotFor(step, 0)), size, SetStatus, singleRun: true);
+                if (reference.Ok) expected = reference.Description;
             }
+
+            for (var i = 0; i < plans.Count; i++)
+            {
+                var plan = plans[i];
+                benchRunning = i;
+                SetStatus($"Benchmarking {plan.Label.ToLowerInvariant()} ({i + 1} of {plans.Count})…");
+                var cacheKey = $"{language}/{size}";
+                RunOutcome outcome;
+                if (plan.CacheOriginal && originalCache.TryGetValue(cacheKey, out var cached))
+                {
+                    outcome = cached;
+                }
+                else
+                {
+                    var files = await FilesForAsync(plan.Slot, plan.Pristine);
+                    outcome = await Runner.RunLessonAsync(language, files, await HarnessForAsync(plan.Slot), size, s => SetStatus($"{plan.Label}: {s}"));
+                    if (outcome.Error == "Stopped.") break;
+                    if (plan.CacheOriginal && outcome.Ok) originalCache[cacheKey] = outcome;
+                }
+                benchRows[i] = benchRows[i] with { Outcome = outcome };
+                benchRows = [.. benchRows];
+                if (!plan.Pristine) runs[$"{SlotPrefix(plan.Slot)}/{size}"] = outcome;
+            }
+
+            if (step.Kind == StepKind.Change) ReportChange(expected);
+            else if (manifest.IsExercise) await ReportExerciseAsync();
         }
         finally
         {
@@ -388,6 +882,36 @@ else
             busy = false;
             status = null;
         }
+    }
+
+    void ReportChange(string? expected)
+    {
+        if (expected is null) return;
+        var done = benchRows.Select(r => r.Outcome is { Ok: true } o && o.Description == expected).ToList();
+        expectedNote = done.All(d => d)
+            ? "✓ Both designs now produce the expected result."
+            : $"Expected result (from the worked answer): {expected}. " +
+              string.Join(" ", benchRows.Select((r, i) => $"{r.Label}: {(done[i] ? "✓ matches" : "✗ not yet")}."));
+    }
+
+    async Task ReportExerciseAsync()
+    {
+        var original = benchRows.FirstOrDefault();
+        var mine = benchRows.FirstOrDefault(r => r.Label == "Your code");
+        if (original?.Outcome is not { Ok: true } o || mine?.Outcome is not { Ok: true } m) return;
+        if (m.Description != o.Description)
+        {
+            exerciseSuccess = false;
+            exerciseMessage = "Your code is faster, but its result differs from the original. A fast wrong answer doesn't count: compare the result lines.";
+            return;
+        }
+        var speedup = o.MedianMs / m.MedianMs;
+        var record = await Progress.RecordBestAsync(Id, speedup);
+        exerciseSuccess = speedup >= manifest!.Target;
+        if (exerciseSuccess) await Progress.MarkCompleteAsync(Id);
+        exerciseMessage = exerciseSuccess
+            ? $"🎉 {Format.Speedup(speedup)} faster with the same result: target reached{(record ? ", and a new personal best" : "")}."
+            : $"{Format.Speedup(speedup)} faster with the same result{(record ? " (a new personal best)" : "")}. The target is {Format.Speedup(manifest.Target)}: keep going.";
     }
 
     async Task StopAsync()

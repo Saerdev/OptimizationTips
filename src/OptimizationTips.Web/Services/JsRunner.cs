@@ -72,7 +72,7 @@ public sealed class JsRunner(IJSRuntime js) : IAsyncDisposable
             Description = Description ?? "",
             Output = Output ?? "",
             Error = Error,
-            ErrorLines = ErrorLine > 0 ? [ErrorLine] : [],
+            ErrorLines = ErrorLine > 0 ? [("solution.js", ErrorLine)] : [],
         };
     }
 }

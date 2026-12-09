@@ -1,0 +1,52 @@
+{
+  "id": "design-structs-and-boxing",
+  "title": "Tiny structs that quietly turn into heap objects",
+  "summary": "A service-mesh metrics aggregator uses small structs to avoid allocations, then passes them as an interface, sorts them through non-generic IComparable and uses them as dictionary keys without IEquatable, so every lookup walks dozens of colliding keys with a boxed Equals. Give the types real, generic equality and comparison, then notice the key is three small ids and turn it into an array index.",
+  "category": "Class design",
+  "kind": "design",
+  "introduces": ["value-types"],
+  "uses": ["hash-lookup"],
+  "variants": {
+    "csharp": {
+      "sizes": [50000, 200000, 500000],
+      "defaultSize": 200000,
+      "sizeLabel": "calls",
+      "files": ["Types.cs", "Aggregator.cs"],
+      "levels": [
+        {
+          "title": "Struct keys with default equality, passed around as interfaces",
+          "file": "level1",
+          "complexity": "dozens of boxed Equals per lookup",
+          "diagram": [
+            { "name": "CallKey", "kind": "struct", "members": ["int Caller, Callee", "StatusClass StatusClass (byte enum)"], "note": "no Equals or GetHashCode: ValueType's fallback" },
+            { "name": "Latency", "kind": "struct", "members": ["int Micros", "int CompareTo(object)"], "note": "non-generic IComparable" },
+            { "name": "IMeasurement", "kind": "interface", "members": ["CallKey Key", "Latency Latency"], "note": "CallMeasurement is a struct implementing it" },
+            { "name": "MetricsAggregator", "kind": "class", "members": ["Dictionary<CallKey, Series>", "Record(IMeasurement)", "Summaries()"], "note": "Series: a List<Latency>, sorted per row" }
+          ]
+        },
+        {
+          "title": "IEquatable<T>, IComparable<T> and a generic constraint: nothing is boxed",
+          "file": "level2",
+          "complexity": "1 hash + ~1 inlined Equals per call",
+          "diagram": [
+            { "name": "CallKey", "kind": "struct", "members": ["bool Equals(CallKey)", "int GetHashCode() => HashCode.Combine(...)"], "note": "readonly struct : IEquatable<CallKey>" },
+            { "name": "Latency", "kind": "struct", "members": ["int CompareTo(Latency)"], "note": "IComparable<Latency>" },
+            { "name": "IMeasurement", "kind": "interface", "members": ["CallKey Key", "Latency Latency"], "note": "still the extension point" },
+            { "name": "MetricsAggregator", "kind": "class", "members": ["Dictionary<CallKey, Series>", "Record<T>(in T) where T : struct, IMeasurement"], "note": "one compiled copy per measurement struct" }
+          ]
+        },
+        {
+          "title": "The key is an index: a dense table instead of a dictionary",
+          "file": "level3",
+          "complexity": "no hashing, no lookups; O(n) select per row",
+          "diagram": [
+            { "name": "CallKey", "kind": "struct", "members": ["int Slot => (Caller·64 + Callee)·6 + class", "static CallKey FromSlot(int)"], "note": "keeps IEquatable for other users" },
+            { "name": "MetricsTable", "kind": "class", "members": ["int[] counts, long[] totalMicros, int[] maxMicros", "int[] sampleSlots, sampleMicros", "Record<T>(in T) where T : struct, IMeasurement"], "note": "24,576 slots, one per possible key" },
+            { "name": "grouped samples", "kind": "array", "members": ["int[] grouped", "int[] start (per slot)"], "note": "counting sort: each row's samples are one run" },
+            { "name": "Select", "kind": "static", "members": ["int Select(int[], lo, hi, k)"], "note": "quickselect finds the p95 without sorting" }
+          ]
+        }
+      ]
+    }
+  }
+}

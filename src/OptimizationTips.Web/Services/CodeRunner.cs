@@ -7,13 +7,14 @@ public sealed class CodeRunner(CSharpRunner csharp, JsRunner javascript)
 {
     CancellationTokenSource? cancellation;
 
+    /// <summary>Runs a lesson's solution files (one file, or a design lesson's several) against its harness.</summary>
     public Task<RunOutcome> RunLessonAsync(
-        string language, string code, string harness, int size, StatusCallback status, bool singleRun = false)
+        string language, IReadOnlyList<SourceFile> files, string harness, int size, StatusCallback status, bool singleRun = false)
     {
         cancellation = new CancellationTokenSource();
         return Guard(() => language == Languages.CSharp
-            ? csharp.RunLessonAsync(code, harness, size, singleRun, status, cancellation.Token)
-            : javascript.RunLessonAsync(code, harness, size, singleRun));
+            ? csharp.RunLessonAsync(files, harness, size, singleRun, status, cancellation.Token)
+            : javascript.RunLessonAsync(string.Join("\n", files.Select(f => f.Text)), harness, size, singleRun));
     }
 
     public Task<RunOutcome> RunProgramAsync(string language, string code, StatusCallback status) =>
@@ -39,5 +40,5 @@ public sealed class CodeRunner(CSharpRunner csharp, JsRunner javascript)
     }
 }
 
-/// <summary>A level's benchmark result within a "benchmark every level" run.</summary>
-public sealed record LevelResult(int Level, string Title, bool Edited, RunOutcome Outcome);
+/// <summary>One row of a benchmark comparison: a level, the learner's code, or a reference solution.</summary>
+public sealed record BenchRow(string Label, string Title, bool Edited, RunOutcome? Outcome);

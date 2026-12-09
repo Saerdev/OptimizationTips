@@ -1,0 +1,54 @@
+{
+  "id": "design-game-events",
+  "title": "Every hit wakes up every health bar",
+  "summary": "Gameplay raises C# events and a thousand listeners react on the spot: every health bar checks every hit, and each hit formats text nobody will see. Queue struct events per type, let one system per concern read its queue once per frame, then process each queue as a batch.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["event-queues"],
+  "uses": ["typed-dispatch"],
+  "frameBudget": { "frames": 120 },
+  "variants": {
+    "csharp": {
+      "sizes": [500, 1000, 2000],
+      "defaultSize": 1000,
+      "sizeLabel": "units (120 frames)",
+      "files": ["Game.cs", "Listeners.cs"],
+      "levels": [
+        {
+          "title": "C# events, handled the moment they're raised",
+          "file": "level1",
+          "complexity": "O(f·h·n): every hit reaches every listener",
+          "diagram": [
+            { "name": "GameEvents", "kind": "class", "members": ["event Damaged, Died, Respawned", "event LootDropped, InventoryChanged", "event AchievementUnlocked"], "note": "multicast delegates, invoked immediately" },
+            { "name": "DamageEventArgs", "kind": "class", "members": ["Unit Attacker, Target", "int Amount", "bool Critical, Fatal"], "note": "one allocation per hit" },
+            { "name": "HealthBar", "kind": "class", "members": ["int unitId", "string Label", "OnDamaged: if (e.Target.Id == unitId) Refresh()"], "note": "one per unit, all subscribed to Damaged" },
+            { "name": "Achievement", "kind": "class", "members": ["abstract: subscribes itself", "Unlock() raises AchievementUnlocked"], "note": "Died → LootDropped → InventoryChanged → AchievementUnlocked, all nested" }
+          ]
+        },
+        {
+          "title": "Struct events in per-type queues, one system per concern",
+          "file": "level2",
+          "complexity": "O(f·(h + n))",
+          "diagram": [
+            { "name": "DamageEvent", "kind": "struct", "members": ["int Attacker, Target, Amount", "int HealthAfter", "bool Critical, Fatal"], "note": "ids, not references" },
+            { "name": "EventQueue<T>", "kind": "class", "members": ["T[] items", "Push(in T)", "ReadOnlySpan<T> All", "Clear() every frame"] },
+            { "name": "EventQueues", "kind": "class", "members": ["Damage, Death, Respawn", "Loot, Achievement"] },
+            { "name": "HealthBarSystem", "kind": "class", "members": ["float[] Fill", "string[] Label", "Update(): foreach damage → Refresh(target)"], "note": "owns every bar" },
+            { "name": "Game.Run", "kind": "static", "members": ["combat → loot → inventory → achievements", "→ bars → log → sound → stats → toasts"], "note": "the frame order, in one place" }
+          ]
+        },
+        {
+          "title": "Each system processes its queue as a batch",
+          "file": "level3",
+          "complexity": "O(f·(h + n)), text built once per change",
+          "diagram": [
+            { "name": "HealthBarSystem", "kind": "class", "members": ["bool[] dirty", "List<int> dirtyUnits", "Refresh each dirty bar once"], "note": "a bar hit 20 times is rebuilt once" },
+            { "name": "CombatLog", "kind": "class", "members": ["DamageEvent[100] history (ring)", "List<string> visible", "formats the 8 visible lines"], "note": "stores data, formats on display" },
+            { "name": "SoundSystem", "kind": "class", "members": ["Played[s] += Min(requests, 4)"] },
+            { "name": "AchievementSystem", "kind": "class", "members": ["biggest hit, kills this frame", "each check once per frame"] }
+          ]
+        }
+      ]
+    }
+  }
+}

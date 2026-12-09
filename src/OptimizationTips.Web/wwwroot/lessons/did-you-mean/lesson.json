@@ -3,7 +3,9 @@
   "title": "\"Did you mean…?\" against the whole catalog",
   "summary": "Scoring every query against every term with a freshly allocated edit-distance table does far more work than a yes/no answer needs. Reuse two rows, stay inside a band around the diagonal, quit as soon as a term can't win, and rule most terms out before the table.",
   "category": "Algorithms",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["bounds-pruning"],
+  "uses": ["allocation-pressure", "top-k"],
   "variants": {
     "csharp": {
       "sizes": [2000, 10000, 20000],

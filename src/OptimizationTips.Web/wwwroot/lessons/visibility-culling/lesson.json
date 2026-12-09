@@ -1,0 +1,22 @@
+{
+  "id": "visibility-culling",
+  "title": "Testing every sprite in the world, every frame",
+  "summary": "The renderer tests all of the level's sprites against the camera and sorts the visible ones with LINQ, every frame, although the scenery never moves. Bucket the scenery into chunks so only nearby sprites are tested, then sort once at load time and build the draw list with no sort and no allocation.",
+  "category": "Game development",
+  "kind": "lesson",
+  "introduces": ["culling"],
+  "uses": ["spatial-grid"],
+  "frameBudget": { "frames": 300 },
+  "variants": {
+    "csharp": {
+      "sizes": [25000, 100000, 250000],
+      "defaultSize": 100000,
+      "sizeLabel": "sprites (300 frames)",
+      "levels": [
+        { "title": "Test every sprite, sort the visible ones with LINQ", "file": "level1", "complexity": "O(f·(n + v log v))" },
+        { "title": "Only test sprites in chunks near the camera", "file": "level2", "complexity": "O(f·(k + v log v))" },
+        { "title": "Sort once at load time, mark visible sprites in a bitmap", "file": "level3", "complexity": "O(f·(k + v + n/64))" }
+      ]
+    }
+  }
+}

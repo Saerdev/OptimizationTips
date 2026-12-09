@@ -1,0 +1,13 @@
+@* Progress through a set of lessons: "3 of 9" with a thin bar. *@
+<span class="meter @(Large ? "meter-lg" : "")" title="@Done of @Total completed">
+    <span class="meter-bar"><span class="meter-fill" style="width:@Pct"></span></span>
+    <span class="meter-text">@Done / @Total</span>
+</span>
+
+@code {
+    [Parameter] public int Done { get; set; }
+    [Parameter] public int Total { get; set; }
+    [Parameter] public bool Large { get; set; }
+
+    string Pct => (Total == 0 ? 0 : 100.0 * Done / Total).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

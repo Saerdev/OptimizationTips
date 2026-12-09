@@ -3,7 +3,9 @@
   "title": "Sorting every driver to find the nearest one",
   "summary": "Sorting the whole fleet by distance for every ride request does a mountain of trigonometry to find one minimum. Keep the best so far, prune with safe lower bounds, then let a spatial grid skip almost every driver.",
   "category": "Algorithms",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["spatial-grid"],
+  "uses": ["bounds-pruning", "top-k"],
   "variants": {
     "csharp": {
       "sizes": [50, 500, 1000],

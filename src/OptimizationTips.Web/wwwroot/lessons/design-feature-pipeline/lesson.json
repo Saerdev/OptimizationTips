@@ -1,0 +1,51 @@
+{
+  "id": "design-feature-pipeline",
+  "title": "Every pipeline step copies the whole dataset",
+  "summary": "A scikit-learn-style pipeline of transformers, each returning a new dataset of dictionary rows, copies every row five times and hashes every column name dozens of times per row. Stream each row through all the steps in one pass, then compile the pipeline into a plan of indices and constants that runs over the raw columns in one fused loop.",
+  "category": "Machine learning",
+  "kind": "design",
+  "introduces": ["single-pass-pipelines"],
+  "uses": ["allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 25000, 50000],
+      "defaultSize": 25000,
+      "sizeLabel": "rows",
+      "files": ["Dataset.cs", "Transformers.cs"],
+      "levels": [
+        {
+          "title": "Transformers that each return a new dataset of dictionary rows",
+          "file": "level1",
+          "complexity": "O(s·n·c): 5 copies of every row, ~90 hash operations per row",
+          "diagram": [
+            { "name": "Row", "kind": "class", "members": ["Dictionary<string, double> Numbers", "Dictionary<string, string> Categories", "Row Clone()"] },
+            { "name": "Dataset", "kind": "class", "members": ["List<Row> Rows", "FeatureMatrix ToMatrix(columns)"] },
+            { "name": "ITransformer", "kind": "interface", "members": ["Dataset Transform(Dataset data)"], "note": "imputer, clipper, scaler, one-hot, interactions" },
+            { "name": "Pipeline", "kind": "class", "members": ["ITransformer[] steps", "Dataset Transform(Dataset)"], "note": "6 datasets alive along the way" }
+          ]
+        },
+        {
+          "title": "One pass: each row goes through every step in place",
+          "file": "level2",
+          "complexity": "O(n·c): one reused row, still ~90 hash operations per row",
+          "diagram": [
+            { "name": "Row", "kind": "class", "members": ["Dictionary<string, double> Numbers", "void Load(table, r)", "void WriteTo(columns, output, offset)"], "note": "one instance, reused for every row" },
+            { "name": "ITransformer", "kind": "interface", "members": ["void Apply(Row row)"], "note": "changes the row in place" },
+            { "name": "Pipeline", "kind": "class", "members": ["ITransformer[] steps", "FeatureMatrix Transform(table, columns)"], "note": "load, apply all steps, write" }
+          ]
+        },
+        {
+          "title": "A compiled plan over the raw columns, one fused loop",
+          "file": "level3",
+          "complexity": "O(n·c): array reads and writes, 3 lookups per row",
+          "diagram": [
+            { "name": "NumericStep", "kind": "struct", "members": ["int Source, Output", "double Impute, Low, High, Mean, Std"], "note": "impute → clip → scale constants for one column" },
+            { "name": "OneHotStep", "kind": "record", "members": ["int Source", "Dictionary<string, int> Outputs"] },
+            { "name": "FeaturePlan", "kind": "class", "members": ["NumericStep[] Numeric", "OneHotStep[] OneHot", "InteractionStep[] Interactions", "static Compile(table, fitted, columns)"], "note": "names resolved to positions once" },
+            { "name": "FeaturePipeline", "kind": "static", "members": ["FeatureMatrix Execute(plan, table)"], "note": "one loop over rows, writes the output directly" }
+          ]
+        }
+      ]
+    }
+  }
+}

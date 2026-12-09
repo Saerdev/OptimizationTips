@@ -48,21 +48,18 @@ public sealed class CSharpRunner(LazyAssemblyLoader loader)
     }
 
     public async Task<RunOutcome> RunLessonAsync(
-        string code, string harness, int size, bool singleRun, StatusCallback status, CancellationToken cancellation)
+        IReadOnlyList<SourceFile> files, string harness, int size, bool singleRun, StatusCallback status, CancellationToken cancellation)
     {
         await EnsureReadyAsync(status);
 
-        var key = Hash(code + "\0" + harness);
+        var key = Hash(string.Join("\0", files.Select(f => f.Path + "\0" + f.Text)) + "\0" + harness);
+        var userFiles = files.Select(f => f.Path).ToHashSet();
         double? compileMs = null;
         if (!cache.TryGetValue(key, out var compiled))
         {
             status("Compiling…");
             await Repaint();
-            var outcome = Compile(
-            [
-                new SourceFile("Solution.cs", code),
-                new SourceFile("Harness.cs", harness),
-            ]);
+            var outcome = Compile([.. files, new SourceFile(LessonLayout.HarnessFileName(Languages.CSharp), harness)]);
             compileMs = outcome.Elapsed.TotalMilliseconds;
             LessonProgram? program = null;
             string? loadError = null;
@@ -78,7 +75,7 @@ public sealed class CSharpRunner(LazyAssemblyLoader loader)
             cache[key] = compiled;
         }
 
-        var diagnostics = compiled.Outcome.Diagnostics.Where(d => d.File == "Solution.cs" || d.IsError).ToList();
+        var diagnostics = compiled.Outcome.Diagnostics.Where(d => userFiles.Contains(d.File) || d.IsError).ToList();
         if (compiled.Program is null)
         {
             return new RunOutcome
@@ -87,7 +84,7 @@ public sealed class CSharpRunner(LazyAssemblyLoader loader)
                 Error = "Compilation failed.",
                 Diagnostics = diagnostics,
                 CompileMs = compileMs,
-                ErrorLines = diagnostics.Where(d => d.IsError && d.File == "Solution.cs").Select(d => d.Line).Distinct().ToList(),
+                ErrorLines = diagnostics.Where(d => d.IsError && userFiles.Contains(d.File)).Select(d => (d.File, d.Line)).Distinct().ToList(),
             };
         }
 
@@ -130,7 +127,7 @@ public sealed class CSharpRunner(LazyAssemblyLoader loader)
         status("Compiling…");
         await Repaint();
         var outcome = Compile([new SourceFile("Program.cs", code)], isExecutable: true);
-        var errorLines = outcome.Diagnostics.Where(d => d.IsError).Select(d => d.Line).Distinct().ToList();
+        var errorLines = outcome.Diagnostics.Where(d => d.IsError).Select(d => (d.File, d.Line)).Distinct().ToList();
         if (!outcome.Success)
         {
             return new RunOutcome

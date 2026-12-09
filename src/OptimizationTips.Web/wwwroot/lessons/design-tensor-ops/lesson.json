@@ -1,0 +1,49 @@
+{
+  "id": "design-tensor-ops",
+  "title": "Every tensor operator allocates a new tensor",
+  "summary": "An AdamW step written with clean, LINQ-backed operator overloads makes 16 full-size temporary tensors, calls a delegate for every element of every one, and walks memory 16 times. Write into reused buffers, then fuse the whole update into one loop that reads each element once, the way PyTorch's fused optimizers do.",
+  "category": "Machine learning",
+  "kind": "design",
+  "introduces": ["kernel-fusion"],
+  "uses": ["allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [100000, 250000, 1000000],
+      "defaultSize": 250000,
+      "sizeLabel": "parameters (10 AdamW steps)",
+      "files": ["Tensor.cs", "Optimizer.cs"],
+      "levels": [
+        {
+          "title": "Operator overloads: a new tensor per operation",
+          "file": "level1",
+          "complexity": "O(s·n): 16 passes, 16 new tensors and 16·n delegate calls per step",
+          "diagram": [
+            { "name": "Tensor", "kind": "class", "members": ["float[] Data", "Map(Func<float, float>), Zip(other, Func<float, float, float>)", "operator +, -, *, / → new Tensor"], "note": "immutable: every operator is a LINQ pass into a fresh n-float array" },
+            { "name": "AdamW", "kind": "class", "members": ["Tensor m, v", "Tensor Step(Tensor p, Tensor g)"], "note": "one line per formula; m, v and p are replaced every step" },
+            { "name": "Training", "kind": "static", "members": ["float[] Run(parameters, gradients, steps)"] }
+          ]
+        },
+        {
+          "title": "In-place operations into reused buffers",
+          "file": "level2",
+          "complexity": "O(s·n): 12 plain loops, 0 allocations",
+          "diagram": [
+            { "name": "Tensor", "kind": "class", "members": ["float[] Data", "Multiply(a, s, into)", "AddScaled(a, b, s, into)", "Sqrt(a, into)"], "note": "NumPy's out= style: the caller owns the output; one plain loop per method" },
+            { "name": "AdamW", "kind": "class", "members": ["readonly Tensor m, v", "readonly Tensor update, denominator", "void Step(Tensor p, Tensor g)"], "note": "two scratch tensors, allocated once" },
+            { "name": "Training", "kind": "static", "members": ["float[] Run(parameters, gradients, steps)"] }
+          ]
+        },
+        {
+          "title": "One fused kernel per step",
+          "file": "level3",
+          "complexity": "O(s·n): 1 pass",
+          "diagram": [
+            { "name": "Tensor", "kind": "class", "members": ["float[] Data"], "note": "just a named buffer now" },
+            { "name": "Kernels", "kind": "static", "members": ["AdamWUpdate(p, g, m, v, lr, betas, corrections, eps, decay)"], "note": "one loop: reads p, g, m, v once, writes p, m, v once" },
+            { "name": "AdamW", "kind": "class", "members": ["readonly Tensor m, v", "void Step(Tensor p, Tensor g)"] }
+          ]
+        }
+      ]
+    }
+  }
+}

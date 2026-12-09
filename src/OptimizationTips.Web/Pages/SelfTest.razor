@@ -10,7 +10,9 @@
     <h1>Self-test</h1>
     <p class="muted">
         Benchmarks every level of every lesson at its default size in this browser, and checks that all levels agree with the
-        original and that the final level is at least 10× faster. The C# runs block the page while they execute.
+        original and that the final level is at least 10× faster. Checkpoints and capstones must also feel right here: the starting
+        code takes at least @Format.Duration(ExerciseMinStartMs) and the reference under @Format.Duration(ExerciseMaxReferenceMs).
+        The C# runs block the page while they execute.
     </p>
     <div class="wb-toolbar plain">
         <label>Language
@@ -20,13 +22,24 @@
                 <option value="@Languages.JavaScript">JavaScript</option>
             </select>
         </label>
+        <label>Kind
+            <select @bind="kindFilter" disabled="@busy">
+                <option value="">All</option>
+                @foreach (var k in LessonKinds.All)
+                {
+                    <option value="@k">@LessonKinds.DisplayName(k)</option>
+                }
+                <option value="exercise">Checkpoints + capstones</option>
+            </select>
+        </label>
+        <label>Lesson id contains <input @bind="idFilter" disabled="@busy" size="16" /></label>
         <button class="btn btn-primary" disabled="@busy" @onclick="RunAllAsync">Run self-test</button>
         @if (status is not null) { <span class="muted"><span class="spinner"></span>@status</span> }
         @if (done) { <strong id="selftest-summary" class="@(rows.All(r => r.Pass) ? "pass" : "fail")">@rows.Count(r => r.Pass) / @rows.Count passed</strong> }
     </div>
 
     <table class="selftest">
-        <thead><tr><th>Lesson</th><th>Language</th><th>n</th><th>Levels (median, speedup vs. original)</th><th>Same result</th><th>Final</th><th></th></tr></thead>
+        <thead><tr><th>Lesson</th><th>Language</th><th>n</th><th>Levels (median, speedup vs. original)</th><th>Same result</th><th>Final</th><th>Exercise timing</th><th></th></tr></thead>
         <tbody>
             @foreach (var row in rows)
             {
@@ -35,13 +48,20 @@
                     <td>@Languages.DisplayName(row.Language)</td>
                     <td>@Format.Number(row.Size)</td>
                     <td class="selftest-levels">
-                        @foreach (var r in row.Results)
+                        @for (var i = 0; i < row.Results.Count; i++)
                         {
-                            <span class="@(r.Ok ? "" : "fail")" title="@r.Error">L@(row.Results.IndexOf(r) + 1): @(r.Ok ? $"{Format.Duration(r.MedianMs)} ({Format.Speedup(row.Results[0].MedianMs / r.MedianMs)})" : "error")</span>
+                            var r = row.Results[i];
+                            <span class="@(r.Ok ? "" : "fail")" title="@r.Error">L@(i + 1): @(r.Ok ? $"{Format.Duration(r.MedianMs)} ({Format.Speedup(row.Results[0].MedianMs / r.MedianMs)})" : "error")</span>
                         }
                     </td>
                     <td class="@(row.AllMatch ? "pass" : "fail")">@(row.AllMatch ? "yes" : "NO")</td>
                     <td class="@(row.FinalSpeedup >= 10 ? "pass" : "fail")">@Format.Speedup(row.FinalSpeedup)</td>
+                    <td class="@(row.Exercise ? (row.ExerciseTimingOk ? "pass" : "fail") : "")">
+                        @if (row.Exercise && row.Results.Count > 1)
+                        {
+                            @($"start {Format.Duration(row.Results[0].MedianMs)}, reference {Format.Duration(row.Results.Skip(1).Min(r => r.MedianMs))}")
+                        }
+                    </td>
                     <td class="@(row.Pass ? "pass" : "fail")">@(row.Pass ? "PASS" : "FAIL")</td>
                 </tr>
             }
@@ -50,15 +70,28 @@
 </div>
 
 @code {
-    sealed record Row(string Lesson, string Language, int Size, List<RunOutcome> Results)
+    const double ExerciseMinStartMs = 4000;
+    const double ExerciseMaxReferenceMs = 1000;
+
+    sealed record Row(string Lesson, string Language, int Size, bool Exercise, List<RunOutcome> Results)
     {
         public bool AllMatch => Results.All(r => r.Ok && r.Description == Results[0].Description);
-        public double FinalSpeedup => Results.Count > 1 && Results[^1].Ok && Results[0].Ok ? Results[0].MedianMs / Results[^1].MedianMs : 0;
-        public bool Pass => AllMatch && FinalSpeedup >= 10;
+
+        // Exercises compare the start with their best reference; lessons compare first and last level.
+        public double FinalSpeedup => Results.Count > 1 && Results.All(r => r.Ok)
+            ? Results[0].MedianMs / (Exercise ? Results.Skip(1).Min(r => r.MedianMs) : Results[^1].MedianMs)
+            : 0;
+
+        public bool ExerciseTimingOk => Results.Count > 1 && Results.All(r => r.Ok)
+            && Results[0].MedianMs >= ExerciseMinStartMs && Results.Skip(1).Min(r => r.MedianMs) < ExerciseMaxReferenceMs;
+
+        public bool Pass => AllMatch && FinalSpeedup >= 10 && (!Exercise || ExerciseTimingOk);
     }
 
     readonly List<Row> rows = [];
     string filter = "";
+    string kindFilter = "";
+    string idFilter = "";
     string? status;
     bool busy, done;
 
@@ -71,10 +104,12 @@
         {
             foreach (var lesson in await Lessons.GetAllAsync())
             {
+                if (idFilter.Length > 0 && !lesson.Id.Contains(idFilter, StringComparison.OrdinalIgnoreCase)) continue;
+                if (kindFilter == "exercise" ? !lesson.IsExercise : kindFilter != "" && lesson.Kind != kindFilter) continue;
                 foreach (var (language, variant) in lesson.Variants)
                 {
                     if (filter != "" && filter != language) continue;
-                    var row = new Row(lesson.Id, language, variant.DefaultSize, []);
+                    var row = new Row(lesson.Id, language, variant.DefaultSize, lesson.IsExercise, []);
                     rows.Add(row);
                     var harness = await Lessons.GetHarnessAsync(lesson.Id, language);
                     foreach (var level in variant.Levels)
@@ -82,8 +117,8 @@
                         status = $"{lesson.Id} · {Languages.DisplayName(language)} · {level.File}";
                         StateHasChanged();
                         await Task.Delay(1);
-                        var code = await Lessons.GetCodeAsync(lesson.Id, language, level.File);
-                        row.Results.Add(await Runner.RunLessonAsync(language, code, harness, variant.DefaultSize, s => { }));
+                        var files = await Lessons.GetCodeFilesAsync(lesson.Id, variant, language, level.File);
+                        row.Results.Add(await Runner.RunLessonAsync(language, files, harness, variant.DefaultSize, s => { }));
                     }
                     StateHasChanged();
                 }

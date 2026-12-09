@@ -3,7 +3,9 @@
   "title": "Splitting a payments CSV into millions of strings",
   "summary": "Split() turns every row into a handful of short-lived objects for the GC to clean up. Slice the text in place, parse money straight into integer cents, and read each character once.",
   "category": "Memory & allocation",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["allocation-pressure", "span-slicing"],
+  "uses": ["group-once"],
   "variants": {
     "csharp": {
       "sizes": [50000, 150000, 600000],

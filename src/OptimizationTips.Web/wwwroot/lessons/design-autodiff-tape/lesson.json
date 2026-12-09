@@ -1,0 +1,58 @@
+{
+  "id": "design-autodiff-tape",
+  "title": "Every training step builds a graph of node objects",
+  "summary": "A micrograd-style autograd engine allocates a node, an array and a closure for every multiply and add, then sorts the whole graph with a HashSet before each backward pass. Build the graph once and replay it, then flatten it into a tape of op codes and indices that forward and backward walk as two loops.",
+  "category": "Machine learning",
+  "kind": "design",
+  "introduces": ["flat-tapes"],
+  "uses": ["allocation-pressure"],
+  "changeRequest": {
+    "title": "Add a tanh operation and squash the model's output with it",
+    "starts": [
+      { "label": "Graph of Value objects", "from": "level1", "reference": "level1" },
+      { "label": "Flat tape", "from": "level3", "reference": "level3" }
+    ]
+  },
+  "variants": {
+    "csharp": {
+      "sizes": [10, 25, 50],
+      "defaultSize": 25,
+      "sizeLabel": "training steps (batch of 32)",
+      "files": ["Autograd.cs", "Training.cs"],
+      "levels": [
+        {
+          "title": "A Value object and a closure per operation, rebuilt every step",
+          "file": "level1",
+          "complexity": "O(s·g): ~21,000 new nodes and a topological sort per step",
+          "diagram": [
+            { "name": "Value", "kind": "class", "members": ["double Data, Grad", "Value[] children", "Action backward", "void Backward()"], "note": "one per +, -, * and ReLU; Backward() sorts the graph with a HashSet" },
+            { "name": "Neuron", "kind": "class", "members": ["Value[] Weights", "Value Bias", "Value Forward(Value[] x)"] },
+            { "name": "Mlp", "kind": "class", "members": ["Layer[] layers", "Value Forward(Value[] x)", "List<Value> Parameters()"] },
+            { "name": "Trainer", "kind": "static", "members": ["Report Run(Input)"], "note": "builds a new graph for every mini-batch" }
+          ]
+        },
+        {
+          "title": "Build the graph once, replay it every step",
+          "file": "level2",
+          "complexity": "O(s·g): two closure calls per node, no allocations",
+          "diagram": [
+            { "name": "Value", "kind": "class", "members": ["double Data, Grad", "Value[] Children", "Action Forward, Backward"], "note": "a forward closure too, so values can be recomputed" },
+            { "name": "Graph", "kind": "class", "members": ["Value[] order", "void Forward()", "void Backward()"], "note": "topological order computed once" },
+            { "name": "Trainer", "kind": "static", "members": ["Report Run(Input)"], "note": "placeholder leaves for inputs and targets, refilled each step" }
+          ]
+        },
+        {
+          "title": "A flat tape: op codes and indices in arrays",
+          "file": "level3",
+          "complexity": "O(s·g): two tight loops over arrays",
+          "diagram": [
+            { "name": "Op", "kind": "enum", "members": ["Leaf, Add, Sub, Mul, Relu"] },
+            { "name": "Tape", "kind": "class", "members": ["Op[] ops", "int[] left, right", "double[] Data, Grad", "void Forward()", "void Backward(int output)"], "note": "a value is a row number; recording order is topological order" },
+            { "name": "Neuron", "kind": "class", "members": ["int[] Weights", "int Bias", "int Forward(Tape, int[] x)"] },
+            { "name": "Trainer", "kind": "static", "members": ["Report Run(Input)"], "note": "records the mini-batch once, then replays the tape" }
+          ]
+        }
+      ]
+    }
+  }
+}

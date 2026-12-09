@@ -3,7 +3,10 @@
   "title": "Every unit in the selection searches the map with lists",
   "summary": "Box-select a few dozen units, click, and the game freezes: each unit runs Dijkstra with lists for its open and closed sets. Use a priority queue and hash sets, aim the search with A*, lay the grid out in flat arrays, then give the whole group one flow field.",
   "category": "Game development",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["heuristic-search"],
+  "uses": ["hash-lookup", "data-oriented-layout"],
+  "frameBudget": { "frames": 1 },
   "variants": {
     "csharp": {
       "sizes": [10, 30, 60],

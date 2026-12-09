@@ -1,0 +1,21 @@
+{
+  "id": "checkpoint-toolkit",
+  "title": "The surge review is late for the pricing meeting",
+  "summary": "A daily ride-share surge review mixes the Foundations II toolkit: a rolling window recomputed from scratch, string keys, a full sort for a top 20, an all-pairs check that wants sorting and sweeping, a zone lookup that searches a list, and a parser that allocates more than a million strings. Make it at least 20× faster on your own.",
+  "category": "Checkpoint",
+  "kind": "checkpoint",
+  "target": 20,
+  "introduces": [],
+  "uses": ["sliding-window", "top-k", "sort-and-sweep", "build-index-once", "packed-keys", "allocation-pressure", "data-oriented-layout"],
+  "variants": {
+    "csharp": {
+      "sizes": [5000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "ride requests",
+      "levels": [
+        { "title": "Starting code", "file": "level1", "complexity": "O(zones × minutes × window + k²)" },
+        { "title": "Reference solution", "file": "reference", "complexity": "O(n log n)", "hidden": true }
+      ]
+    }
+  }
+}

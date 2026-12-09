@@ -1,0 +1,22 @@
+{
+  "id": "numeric-precision",
+  "title": "Scoring every customer in decimal, for accuracy",
+  "summary": "decimal is software arithmetic, and LINQ adds a delegate call to every value. Switch to double and plain loops, fold the standardization into the model's weights, and break long chains of additions into independent ones.",
+  "category": "Machine learning",
+  "kind": "lesson",
+  "introduces": ["numeric-width"],
+  "uses": ["data-oriented-layout"],
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 35000, 70000],
+      "defaultSize": 35000,
+      "sizeLabel": "customers (12 features)",
+      "levels": [
+        { "title": "decimal and LINQ", "file": "level1", "complexity": "O(n·f), decimal math" },
+        { "title": "double and plain loops", "file": "level2", "complexity": "O(n·f)" },
+        { "title": "Fold the scaler into the weights, four running sums", "file": "level3", "complexity": "O(n·f), no temporary columns" },
+        { "title": "One pass for the statistics, four customers per step", "file": "level4", "complexity": "O(n·f), two reads per value" }
+      ]
+    }
+  }
+}

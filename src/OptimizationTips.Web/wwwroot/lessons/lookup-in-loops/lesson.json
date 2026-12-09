@@ -3,7 +3,9 @@
   "title": "Searching a list inside a loop",
   "summary": "A .Where() or .filter() inside a loop quietly turns a linear job into a quadratic one. Group once, then look things up.",
   "category": "Collections",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["hash-lookup", "growth-rates"],
+  "uses": [],
   "variants": {
     "csharp": {
       "sizes": [200, 1000, 3000],

@@ -1,0 +1,50 @@
+{
+  "id": "design-scene-graph",
+  "title": "Every world transform is rebuilt every frame",
+  "summary": "A textbook scene graph walks the whole tree each frame and rebuilds every node's matrix, though almost nothing moved. Recompute only what's dirty, then store the tree depth-first in flat arrays so a moved subtree is one contiguous range.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["hierarchy-flattening"],
+  "uses": ["dirty-flags"],
+  "frameBudget": { "frames": 120 },
+  "variants": {
+    "csharp": {
+      "sizes": [10000, 25000, 50000],
+      "defaultSize": 25000,
+      "sizeLabel": "scene nodes (120 frames)",
+      "files": ["SceneGraph.cs", "Game.cs"],
+      "levels": [
+        {
+          "title": "A tree of nodes, recomputed from the root every frame",
+          "file": "level1",
+          "complexity": "O(f·n), sin + cos + 3 matrix products per node",
+          "diagram": [
+            { "name": "Scene", "kind": "class", "members": ["SceneNode Root", "List<SceneNode> Nodes", "UpdateTransforms()"] },
+            { "name": "SceneNode", "kind": "class", "members": ["List<SceneNode> Children", "Vec2 Position, float Rotation, Scale", "Transform2D LocalMatrix (computed)", "UpdateWorld(parentWorld)"], "note": "one heap object per node, recursion visits all of them" },
+            { "name": "Game", "kind": "static", "members": ["Run(SceneInput)", "animate → update → checksum"] }
+          ]
+        },
+        {
+          "title": "Dirty flags: only moved subtrees recompute",
+          "file": "level2",
+          "complexity": "O(f·n) visits, O(f·d) matrix work",
+          "diagram": [
+            { "name": "Scene", "kind": "class", "members": ["SceneNode Root", "List<SceneNode> Nodes", "UpdateTransforms()"] },
+            { "name": "SceneNode", "kind": "class", "members": ["Transform2D local (cached)", "bool dirty (set by every setter)", "Transform2D World (kept between frames)", "UpdateWorld(parentWorld, parentMoved)"], "note": "the walk still visits every node" },
+            { "name": "Game", "kind": "static", "members": ["Run(SceneInput)", "unchanged"] }
+          ]
+        },
+        {
+          "title": "A flat, depth-first array: update only the moved ranges",
+          "file": "level3",
+          "complexity": "O(f·d), d = nodes in moved subtrees",
+          "diagram": [
+            { "name": "Scene", "kind": "class", "members": ["int[] Parent (always < own slot)", "int[] End (subtree = [slot, End))", "Transform2D[] Local, World", "bool[] dirty + List<int> dirtySlots"], "note": "a node is a slot index, stored depth-first" },
+            { "name": "Transform2D[] World", "kind": "array", "members": ["[root][car][body][seat]…[wheel][wheel][building][floor]…"], "note": "a car and its passengers are one contiguous run" },
+            { "name": "Game", "kind": "static", "members": ["clip → slot bound once at load", "SetPose(slot, …)"] }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -144,7 +144,7 @@
             source = await editor.GetValueAsync();
             Drafts[language] = source;
             outcome = await Runner.RunProgramAsync(language, source, s => { status = s; StateHasChanged(); });
-            await editor.SetErrorLinesAsync(outcome.ErrorLines);
+            await editor.SetErrorLinesAsync(outcome.ErrorLines.Select(e => e.Line));
         }
         finally
         {

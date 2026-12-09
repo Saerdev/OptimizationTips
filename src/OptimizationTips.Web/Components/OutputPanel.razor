@@ -1,3 +1,4 @@
+@using OptimizationTips.Runtime
 @using OptimizationTips.Web.Services
 
 <div class="output" aria-live="polite">
@@ -30,6 +31,10 @@
                     <span class="muted">· compiled in @Format.Duration(c)</span>
                 }
             </div>
+            @if (ShowTiming && FrameBudget is not null)
+            {
+                <FrameBudgetMeter Budget="@FrameBudget" MedianMs="@o.MedianMs" />
+            }
         }
         else
         {
@@ -42,7 +47,7 @@
                 @foreach (var d in o.Diagnostics.Take(30))
                 {
                     <li class="diag-@d.Severity">
-                        <span class="diag-loc">@(d.File == "Harness.cs" ? "Harness" : "Line") @d.Line:@d.Column</span>
+                        <span class="diag-loc">@(d.File == "Harness.cs" ? "Harness" : MultiFile ? d.File : "Line") @d.Line:@d.Column</span>
                         <span class="diag-id">@d.Id</span> @d.Message
                     </li>
                 }
@@ -72,5 +77,9 @@
     [Parameter] public RunOutcome? Outcome { get; set; }
     [Parameter] public string? Status { get; set; }
     [Parameter] public bool ShowTiming { get; set; } = true;
+    [Parameter] public FrameBudget? FrameBudget { get; set; }
+
+    /// <summary>Several solution files: diagnostics name the file instead of saying "Line".</summary>
+    [Parameter] public bool MultiFile { get; set; }
     [Parameter] public string Placeholder { get; set; } = "Press Run (Ctrl+Enter) to compile and time this code.";
 }

@@ -3,7 +3,10 @@
   "title": "Testing every bullet against every enemy",
   "summary": "A big wave blows the frame budget because every bullet is tested against every enemy, with a square root and a fresh list each time. Make the test cheap, then let sort-and-sweep and a uniform grid skip the pairs that are nowhere near each other.",
   "category": "Game development",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["spatial-grid"],
+  "uses": ["sort-and-sweep"],
+  "frameBudget": { "frames": 60 },
   "variants": {
     "csharp": {
       "sizes": [50, 170, 400],

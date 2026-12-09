@@ -6,4 +6,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/OptimizationTips.Tests/OptimizationTips.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/LessonCheck/LessonCheck.csproj" />
+  </Folder>
 </Solution>

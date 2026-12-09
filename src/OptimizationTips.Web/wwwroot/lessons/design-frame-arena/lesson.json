@@ -1,0 +1,53 @@
+{
+  "id": "design-frame-arena",
+  "title": "Every system allocates its temporaries, every frame",
+  "summary": "AI, steering, physics and render prep each build temporary lists, LINQ results and closures per agent per frame: clean code that hands the garbage collector megabytes a frame. Give each system reusable buffers, then give the whole frame one scratch arena that the systems share.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["scratch-buffers"],
+  "uses": ["allocation-pressure"],
+  "frameBudget": { "frames": 60 },
+  "variants": {
+    "csharp": {
+      "sizes": [300, 1000, 2500],
+      "defaultSize": 1000,
+      "sizeLabel": "agents (60 frames)",
+      "files": ["Frame.cs", "Systems.cs"],
+      "levels": [
+        {
+          "title": "Each system allocates what it needs",
+          "file": "level1",
+          "complexity": "O(f·n·k), ≈ 2.4 KB of garbage per agent per frame",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["List<Agent> Agents", "List<Agent>[] cells", "IEnumerable<Agent> Nearby(center, radius)"], "note": "a lazy iterator per query" },
+            { "name": "Sighting", "kind": "record", "members": ["Agent Agent", "float Distance2"], "note": "a heap object per agent seen" },
+            { "name": "AiSystem / SteeringSystem", "kind": "class", "members": ["Update(World)"], "note": "Where, OrderBy, ToList, new List<Vec2> per agent; a Nearby per target candidate" },
+            { "name": "PhysicsSystem / RenderSystem", "kind": "class", "members": ["Update(World)", "List<DrawCommand> BuildDrawList(World)"], "note": "ToArray per agent, GroupBy per frame" }
+          ]
+        },
+        {
+          "title": "Each system owns reusable buffers",
+          "file": "level2",
+          "complexity": "O(f·n·k), no garbage, 4–7 queries per agent",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["List<Agent> Agents", "List<Agent>[] cells", "QueryInto(center, radius, List<Agent> results)"], "note": "the caller owns the result list" },
+            { "name": "AiSystem", "kind": "class", "members": ["List<Agent> visible", "Agent[3] nearest", "List<Agent> backup", "int Support(World, Agent)"], "note": "a query per target candidate, too" },
+            { "name": "SteeringSystem / PhysicsSystem", "kind": "class", "members": ["List<Agent> nearby", "List<Vec2> forces", "List<Agent> touching"], "note": "each runs its own queries" },
+            { "name": "RenderSystem", "kind": "class", "members": ["List<DrawCommand>[4] layers", "List<DrawCommand> drawList"] }
+          ]
+        },
+        {
+          "title": "One scratch arena for the whole frame",
+          "file": "level3",
+          "complexity": "O(f·n·k), no garbage, 1 query per agent",
+          "diagram": [
+            { "name": "FrameArena", "kind": "class", "members": ["byte[] memory", "int used", "Span<T> Alloc<T>(int count)", "void Reset()"], "note": "a bump allocator, reset at the start of every frame" },
+            { "name": "FrameData", "kind": "struct", "members": ["Span<Vec2> Position", "Span<Sighting> Sightings", "ReadOnlySpan<Sighting> SightingsOf(int agent)"], "note": "ref struct: arena memory that can't outlive the frame" },
+            { "name": "World", "kind": "class", "members": ["Agent[] Agents", "FrameData Perceive(FrameArena)"], "note": "builds the grid and all sightings in the arena" },
+            { "name": "Systems", "kind": "static", "members": ["Ai(World, FrameData, FrameArena)", "Steering(World, FrameData, FrameArena, frame)", "Physics(...)", "Span<DrawCommand> BuildDrawList(World, FrameArena)"], "note": "no buffers of their own; AI keeps a support table in the arena" }
+          ]
+        }
+      ]
+    }
+  }
+}

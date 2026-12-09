@@ -1,0 +1,70 @@
+{
+  "id": "design-ecs",
+  "title": "Every component updates itself through a virtual call",
+  "summary": "A GameObject with a list of components, each overriding Update and calling GetComponent to find its neighbours, spends most of the frame on lookups and calls. Cache the references, then move the data into per-type component arrays run by systems, and finally group entities into archetype tables so every system loops over exactly the entities it needs.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["entity-component-system"],
+  "uses": ["data-oriented-layout", "virtual-dispatch"],
+  "frameBudget": { "frames": 120 },
+  "changeRequest": {
+    "title": "Add a Poisoned status that spreads",
+    "starts": [
+      { "label": "GameObjects and components", "from": "level1", "reference": "level1" },
+      { "label": "Archetype ECS", "from": "level4", "reference": "level4" }
+    ]
+  },
+  "variants": {
+    "csharp": {
+      "sizes": [5000, 20000, 40000],
+      "defaultSize": 20000,
+      "sizeLabel": "entities (120 frames)",
+      "files": ["World.cs", "Systems.cs"],
+      "levels": [
+        {
+          "title": "GameObjects with a list of components",
+          "file": "level1",
+          "complexity": "O(f·n·c): a virtual call per component, a type search per lookup",
+          "diagram": [
+            { "name": "GameObject", "kind": "class", "members": ["List<Component> components", "T GetComponent<T>(): linear search", "Update(): every component"], "note": "one per entity, on the heap" },
+            { "name": "Component", "kind": "class", "members": ["GameObject Owner", "bool Enabled", "virtual void Update(float dt)"], "note": "data components inherit an empty Update" },
+            { "name": "Seeker : Component", "kind": "class", "members": ["float Acceleration, MaxSpeed", "Update(): GetComponent<Transform>(), GetComponent<Velocity>()"], "note": "looks its neighbours up every frame" },
+            { "name": "Transform, Velocity, Health", "kind": "class", "members": ["float X, Y, ...", "separate objects"] }
+          ]
+        },
+        {
+          "title": "Cache component references in Start",
+          "file": "level2",
+          "complexity": "O(f·n·c): a virtual call per component",
+          "diagram": [
+            { "name": "Component", "kind": "class", "members": ["virtual void Start()", "virtual void Update(float dt)"], "note": "Start runs once, after the prefab is assembled" },
+            { "name": "Seeker : Component", "kind": "class", "members": ["Transform transform", "Velocity velocity", "Start(): look up once"], "note": "a reference per neighbour it needs" },
+            { "name": "GameObject", "kind": "class", "members": ["List<Component> components", "Update(): every component"], "note": "still calls all of them, empty or not" }
+          ]
+        },
+        {
+          "title": "Component arrays and systems",
+          "file": "level3",
+          "complexity": "O(f·s·n): every system checks every entity's mask",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["Components[] Masks", "Transform[] Transforms", "Velocity[] Velocities", "Health[] Healths, ..."], "note": "one array per component type, indexed by entity id" },
+            { "name": "Transform", "kind": "struct", "members": ["float X, Y, Rotation"], "note": "plain data, no behaviour" },
+            { "name": "Components", "kind": "enum", "members": ["Transform | Velocity | Seeker | ...", "Mover, LavaDamage: tags"], "note": "a bit per component type" },
+            { "name": "Systems", "kind": "static", "members": ["Seek(world): for e in 0..n", "  if mask has query: update", "Spin, Move, Lava, Regenerate"] }
+          ]
+        },
+        {
+          "title": "Archetype tables: iterate only what matches",
+          "file": "level4",
+          "complexity": "O(f·m): m = matching rows, no per-entity test",
+          "diagram": [
+            { "name": "Archetype", "kind": "class", "members": ["Components Mask", "int Count", "Transform[] Transforms", "Velocity[] Velocities (null if absent)"], "note": "one table per distinct component set; packed rows" },
+            { "name": "World", "kind": "class", "members": ["List<Archetype> Archetypes", "List<Archetype> Query(mask): cached", "List<EntityLocation> Locations"] },
+            { "name": "EntityLocation", "kind": "struct", "members": ["Archetype Archetype", "int Row"], "note": "entity id → table and row" },
+            { "name": "Systems", "kind": "static", "members": ["foreach table in Query(...)", "  for i in 0..Count: update", "no mask test in the inner loop"] }
+          ]
+        }
+      ]
+    }
+  }
+}

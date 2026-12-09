@@ -3,7 +3,9 @@
   "title": "Re-sorting everything to find the top 10",
   "summary": "Sorting a growing list after every new item is worse than quadratic. Keep it sorted, or better, keep only the 10 you need.",
   "category": "Algorithms",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["top-k"],
+  "uses": [],
   "variants": {
     "csharp": {
       "sizes": [500, 2000, 4000],

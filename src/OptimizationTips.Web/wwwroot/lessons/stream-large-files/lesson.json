@@ -1,0 +1,21 @@
+{
+  "id": "stream-large-files",
+  "title": "Reading a whole usage export into memory to add it up",
+  "summary": "ReadToEnd, Split and a list of records keep the entire file alive several times over just to compute a few totals. Read a line at a time and total as you go, then read fixed-size chunks and parse them in place.",
+  "category": "I/O & streaming",
+  "kind": "lesson",
+  "introduces": ["streaming"],
+  "uses": ["span-slicing", "allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [50000, 150000, 400000],
+      "defaultSize": 150000,
+      "sizeLabel": "usage lines",
+      "levels": [
+        { "title": "ReadToEnd, Split, a record per line, then GroupBy", "file": "level1", "complexity": "O(n) time, O(n) memory" },
+        { "title": "ReadLine and running totals", "file": "level2", "complexity": "O(n) time, O(1) memory" },
+        { "title": "Fixed-size chunks of bytes, parsed in place", "file": "level3", "complexity": "O(n), no per-line allocations" }
+      ]
+    }
+  }
+}

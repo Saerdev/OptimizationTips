@@ -1,0 +1,22 @@
+{
+  "id": "capstone-wave-survival",
+  "title": "The wave-survival tick that doesn't fit in a frame",
+  "summary": "A whole wave-survival game loop: component-based enemies, all-pairs separation and bullet collisions, LINQ target searches, particles and log lines per hit, a HUD recomputed from scratch and a renderer that sorts everything. Make it fit the frame budget on your own.",
+  "category": "Capstone",
+  "kind": "capstone",
+  "target": 25,
+  "introduces": [],
+  "uses": ["spatial-grid", "object-pooling", "entity-component-system", "dirty-flags", "culling", "event-queues", "scratch-buffers"],
+  "frameBudget": { "frames": 120 },
+  "variants": {
+    "csharp": {
+      "sizes": [150, 700, 1000],
+      "defaultSize": 700,
+      "sizeLabel": "enemies in the first wave (120 frames)",
+      "levels": [
+        { "title": "Starting code", "file": "level1", "complexity": "O(f·(e² + b·e + p log p))" },
+        { "title": "Reference solution", "file": "reference", "complexity": "O(f·(e + b + p))", "hidden": true }
+      ]
+    }
+  }
+}

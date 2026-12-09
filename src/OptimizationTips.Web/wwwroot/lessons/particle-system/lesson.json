@@ -3,7 +3,10 @@
   "title": "Frame drops when the particles fly",
   "summary": "A new object per spark, a copied list every frame and a Remove() for every dead particle turn a big explosion into a stutter. Remove in one pass, then pool particles in flat arrays and swap-remove the dead.",
   "category": "Game development",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["object-pooling"],
+  "uses": ["allocation-pressure", "in-place-compaction", "data-oriented-layout"],
+  "frameBudget": { "frames": 300 },
   "variants": {
     "csharp": {
       "sizes": [1000, 2500, 5000],

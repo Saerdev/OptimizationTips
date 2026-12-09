@@ -1,0 +1,86 @@
+@page "/concepts"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@inject LessonService Lessons
+@inject ProgressService Progress
+
+<PageTitle>Concepts · Hot Path</PageTitle>
+
+<div class="page concepts-page">
+    <h1>Concepts</h1>
+    <p class="lede">
+        Every technique in the curriculum, and every lesson that uses it, across all tracks. The same idea often turns up
+        in very different fields: a spatial grid finds the nearest driver, the bullets that hit, and the nearest neighbours of an embedding.
+    </p>
+    <input class="concept-search" type="search" placeholder="Filter concepts, e.g. cache, grid, allocation…" aria-label="Filter concepts"
+           @bind="filter" @bind:event="oninput" />
+
+    @if (map is null)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else
+    {
+        <div class="concept-list">
+            @foreach (var concept in Visible)
+            {
+                var taught = map.Introducing(concept.Id).ToList();
+                var used = map.Using(concept.Id).ToList();
+                <section class="concept" id="@concept.Id">
+                    <h2>@concept.Title</h2>
+                    <p>@concept.Summary</p>
+                    <div class="concept-lessons">
+                        @if (taught.Count > 0)
+                        {
+                            <div><span class="context-label">Taught in</span> @LessonLinks(taught)</div>
+                        }
+                        @if (used.Count > 0)
+                        {
+                            <div><span class="context-label">Used in</span> @LessonLinks(used)</div>
+                        }
+                    </div>
+                </section>
+            }
+            @if (!Visible.Any())
+            {
+                <p class="muted">No concept matches “@filter”.</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    CurriculumMap? map;
+    string filter = "";
+
+    // In the order the curriculum first teaches them.
+    IEnumerable<Concept> Visible => map is null ? [] : map.Concepts
+        .Where(c => filter.Length == 0
+            || c.Title.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || c.Summary.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(c => FirstTaught(c.Id));
+
+    int FirstTaught(string conceptId)
+    {
+        var first = map!.Introducing(conceptId).FirstOrDefault();
+        if (first is null || map.PlacementFor(first.Id, null) is not { } p) return int.MaxValue;
+        return map.Curriculum.AllPaths.ToList().IndexOf(p.Path) * 1000 + p.Position;
+    }
+
+    RenderFragment LessonLinks(List<LessonManifest> lessons) => __builder =>
+    {
+        foreach (var lesson in lessons)
+        {
+            var p = map!.PlacementFor(lesson.Id, null);
+            <a class="concept-chip @(Progress.IsComplete(lesson.Id) ? "done" : "")" href="@($"lessons/{lesson.Id}?path={p?.Path.Id}")" title="@lesson.Summary">
+                @(Progress.IsComplete(lesson.Id) ? "✓ " : "")@lesson.Title <span class="muted">· @p?.Path.Title</span>
+            </a>
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Progress.EnsureLoadedAsync();
+        map = await Lessons.GetMapAsync();
+    }
+}

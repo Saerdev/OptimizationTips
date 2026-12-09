@@ -3,7 +3,9 @@
   "title": "Removing items from a list in a loop",
   "summary": "Each Remove() or splice() searches and shifts the whole list. Do it in a loop and a linear clean-up turns quadratic; compact in one pass instead.",
   "category": "Collections",
-  "difficulty": "Beginner",
+  "kind": "lesson",
+  "introduces": ["in-place-compaction"],
+  "uses": ["growth-rates"],
   "variants": {
     "csharp": {
       "sizes": [5000, 20000, 40000],

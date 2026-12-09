@@ -1,0 +1,21 @@
+{
+  "id": "n-plus-one-queries",
+  "title": "Two database queries for every order in the report",
+  "summary": "Loading the orders and then asking for each order's customer and lines is 2n+1 round trips, each paying the full cost of a query. Batch the lookups into IN lists, then ask for the whole set at once and join it in memory.",
+  "category": "Databases",
+  "kind": "lesson",
+  "introduces": ["batching"],
+  "uses": ["hash-lookup"],
+  "variants": {
+    "csharp": {
+      "sizes": [300, 1500, 4000],
+      "defaultSize": 1500,
+      "sizeLabel": "orders on the day",
+      "levels": [
+        { "title": "One query per order for its customer, one for its lines", "file": "level1", "complexity": "2n + 1 queries" },
+        { "title": "Batch the lookups: WHERE id IN (...) per page of 200", "file": "level2", "complexity": "2n/200 + 1 queries" },
+        { "title": "Three set-based queries, joined with dictionaries", "file": "level3", "complexity": "3 queries" }
+      ]
+    }
+  }
+}

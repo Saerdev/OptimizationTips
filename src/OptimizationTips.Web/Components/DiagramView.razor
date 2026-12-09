@@ -1,0 +1,34 @@
+@using OptimizationTips.Runtime
+
+@* A sketch of the types a design level is made of: one box per type with the members that matter. *@
+@if (Types is { Count: > 0 })
+{
+    <figure class="diagram" aria-label="Structure of this level">
+        <figcaption>Structure</figcaption>
+        <div class="diagram-boxes">
+            @foreach (var t in Types)
+            {
+                <div class="diagram-box diagram-@t.Kind">
+                    <div class="diagram-head"><span class="diagram-kind">@t.Kind</span> <strong>@t.Name</strong></div>
+                    @if (t.Members.Count > 0)
+                    {
+                        <ul>
+                            @foreach (var m in t.Members)
+                            {
+                                <li><code>@m</code></li>
+                            }
+                        </ul>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(t.Note))
+                    {
+                        <div class="diagram-note">@t.Note</div>
+                    }
+                </div>
+            }
+        </div>
+    </figure>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<DiagramType>? Types { get; set; }
+}

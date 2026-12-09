@@ -17,8 +17,10 @@ public sealed record RunOutcome
     public double? CompileMs { get; init; }
     public IReadOnlyList<CompilerDiagnostic> Diagnostics { get; init; } = [];
 
-    /// <summary>1-based lines in the user's code to mark in the editor gutter.</summary>
-    public IReadOnlyList<int> ErrorLines { get; init; } = [];
+    /// <summary>1-based lines to mark in the editor gutter, by file name (e.g. "Solution.cs").</summary>
+    public IReadOnlyList<(string File, int Line)> ErrorLines { get; init; } = [];
+
+    public IEnumerable<int> ErrorLinesIn(string file) => ErrorLines.Where(e => e.File == file).Select(e => e.Line);
 
     public static RunOutcome Failed(string error, string output = "") => new() { Ok = false, Error = error, Output = output };
 }

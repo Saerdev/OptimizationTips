@@ -15,5 +15,6 @@ builder.Services.AddScoped<LessonService>();
 builder.Services.AddSingleton<CSharpRunner>();
 builder.Services.AddScoped<JsRunner>();
 builder.Services.AddScoped<CodeRunner>();
+builder.Services.AddScoped<ProgressService>();
 
 await builder.Build().RunAsync();

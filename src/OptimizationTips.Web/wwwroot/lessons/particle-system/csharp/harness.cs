@@ -1,6 +1,18 @@
 // The harness builds the test data and calls your Solution. It's identical for every level,
 // so the timings compare like with like. Setup is not timed; Execute is.
 
+// A 2D point or direction, in pixels: the small vector type every game codebase has.
+// Just the operators the game code uses.
+public struct Vec2
+{
+    public float X, Y;
+
+    public Vec2(float x, float y) { X = x; Y = y; }
+
+    public static Vec2 operator +(Vec2 a, Vec2 b) => new(a.X + b.X, a.Y + b.Y);
+    public static Vec2 operator *(Vec2 v, float s) => new(v.X * s, v.Y * s);
+}
+
 // One particle to create: where, how fast, and for how many frames it lives.
 public readonly record struct Spawn(float X, float Y, float VelocityX, float VelocityY, int Life);
 

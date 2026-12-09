@@ -1,0 +1,52 @@
+{
+  "id": "design-entity-handles",
+  "title": "Every shot asks the world whether its target still exists",
+  "summary": "Turrets and homing projectiles hold object references to enemies, so every access first checks that the enemy is still in the world's list. Track the living in a set, then replace the references with generational handles into a slot map: one comparison to validate, one array read to look up.",
+  "category": "Game development",
+  "kind": "design",
+  "introduces": ["generational-handles"],
+  "uses": ["index-handles"],
+  "frameBudget": { "frames": 300 },
+  "variants": {
+    "csharp": {
+      "sizes": [100, 250, 500],
+      "defaultSize": 250,
+      "sizeLabel": "enemies at the start (300 frames)",
+      "files": ["World.cs", "Combat.cs"],
+      "levels": [
+        {
+          "title": "Object references, validated with List.Contains",
+          "file": "level1",
+          "complexity": "O(f·r·n): a list scan per reference per frame",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["List<Enemy> Enemies", "List<Projectile> Projectiles", "bool IsAlive(Enemy) → Enemies.Contains", "void Destroy(Enemy) → Enemies.Remove"], "note": "the list is the only record of who exists" },
+            { "name": "Enemy", "kind": "class", "members": ["Vec2 Position", "int Health", "Enemy Leader"], "note": "one heap object each" },
+            { "name": "Projectile", "kind": "class", "members": ["Vec2 Position", "Enemy Target"], "note": "a reference: can't tell if the enemy is gone" },
+            { "name": "Turret", "kind": "class", "members": ["Enemy Target", "int Cooldown"] }
+          ]
+        },
+        {
+          "title": "A HashSet of the living",
+          "file": "level2",
+          "complexity": "O(f·(r + n)): a hash lookup per reference",
+          "diagram": [
+            { "name": "World", "kind": "class", "members": ["List<Enemy> Enemies", "HashSet<Enemy> alive", "bool IsAlive(Enemy) → alive.Contains", "void Destroy(Enemy) → both"], "note": "two collections to keep in sync" },
+            { "name": "Enemy", "kind": "class", "members": ["Vec2 Position", "int Health", "Enemy Leader"] },
+            { "name": "Projectile", "kind": "class", "members": ["Vec2 Position", "Enemy Target"] }
+          ]
+        },
+        {
+          "title": "A slot map with generational handles",
+          "file": "level3",
+          "complexity": "O(f·(r + n)): one compare per reference, O(1) destroy",
+          "diagram": [
+            { "name": "EnemyHandle", "kind": "struct", "members": ["int Index", "int Generation"], "note": "8 bytes; stale once the slot's generation moves on" },
+            { "name": "EnemyPool", "kind": "class", "members": ["Vec2[] Positions", "EnemyHandle[] Leaders", "int[] generations", "int[] freeSlots", "bool IsAlive(handle)"], "note": "slot map: arrays indexed by slot, reused through a free list" },
+            { "name": "Projectile", "kind": "struct", "members": ["Vec2 Position", "EnemyHandle Target"], "note": "16 bytes, inline in an array" },
+            { "name": "Turret", "kind": "struct", "members": ["EnemyHandle Target", "int Cooldown"] }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "matrix-multiply-order",
+  "title": "A textbook matrix multiply walks down the columns",
+  "summary": "The i-j-k loop from the formula reads one matrix down its columns, so almost every multiply waits on a new cache line. Swap the loops so the inner loop walks rows, keep a block of results in registers the way BLAS kernels do, then use the fact that the weights are small whole numbers to do four multiply-adds per instruction.",
+  "category": "Machine learning",
+  "kind": "lesson",
+  "introduces": ["loop-order"],
+  "uses": ["data-oriented-layout"],
+  "variants": {
+    "csharp": {
+      "sizes": [8, 32, 64],
+      "defaultSize": 32,
+      "sizeLabel": "tokens (1024 → 4096)",
+      "levels": [
+        { "title": "double[,] arrays, i-j-k: a dot product per output", "file": "level1", "complexity": "O(n·k·m), column walk" },
+        { "title": "Swap the loops to i-k-j, walk each row as a span", "file": "level2", "complexity": "O(n·k·m), row walk" },
+        { "title": "Packed strips and a 4 × 4 block of C in registers", "file": "level3", "complexity": "O(n·k·m), 1 load per 2 multiply-adds" },
+        { "title": "Quantized weights: four outputs per integer multiply", "file": "level4", "complexity": "O(n·k·m / 4)" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "dirty-flag-stats",
+  "title": "Recomputing every unit's stats every frame",
+  "summary": "Thousands of units rebuild their attack, defense and speed from equipment and buffs with LINQ, 60 times a second, although almost none of them changed. Replace the LINQ with plain loops, then recompute a unit only when an input changed.",
+  "category": "Game development",
+  "kind": "lesson",
+  "introduces": ["dirty-flags"],
+  "uses": ["allocation-pressure"],
+  "frameBudget": { "frames": 60 },
+  "variants": {
+    "csharp": {
+      "sizes": [500, 1500, 4000],
+      "defaultSize": 1500,
+      "sizeLabel": "units (60 frames)",
+      "levels": [
+        { "title": "LINQ over every modifier, every frame", "file": "level1", "complexity": "O(f·n·s·m log m)" },
+        { "title": "Plain loops and a scratch buffer, still every frame", "file": "level2", "complexity": "O(f·n·s·m)" },
+        { "title": "A dirty flag: recompute only what changed", "file": "level3", "complexity": "O(f·n + c·s·m)" }
+      ]
+    }
+  }
+}

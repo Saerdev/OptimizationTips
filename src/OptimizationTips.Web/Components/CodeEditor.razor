@@ -15,12 +15,16 @@
     [Parameter] public EventCallback OnRun { get; set; }
     [Parameter] public Action? OnEdit { get; set; } // a plain delegate: no re-render per keystroke
 
+    /// <summary>Error lines to mark when the editor is created (later changes: SetErrorLinesAsync).</summary>
+    [Parameter] public int[]? Markers { get; set; }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/editor.js");
         self = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("createEditor", host, new { value = Value, language = Language, readOnly = ReadOnly }, self);
+        if (Markers is { Length: > 0 }) await module.InvokeVoidAsync("setMarkers", host, Markers);
     }
 
     public async Task SetValueAsync(string value, string language)

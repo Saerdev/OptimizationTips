@@ -1,11 +1,9 @@
-using System.Numerics;
-
 public static class Solution
 {
     public class Particle
     {
-        public Vector2 Position;
-        public Vector2 Velocity;
+        public Vec2 Position;
+        public Vec2 Velocity;
         public int Life; // frames left
     }
 
@@ -20,8 +18,8 @@ public static class Solution
             {
                 particles.Add(new Particle
                 {
-                    Position = new Vector2(spawn.X, spawn.Y),
-                    Velocity = new Vector2(spawn.VelocityX, spawn.VelocityY),
+                    Position = new Vec2(spawn.X, spawn.Y),
+                    Velocity = new Vec2(spawn.VelocityX, spawn.VelocityY),
                     Life = spawn.Life,
                 });
                 stats.Spawned++;

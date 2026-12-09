@@ -1,4 +1,3 @@
-using System.Text.Json;
 using OptimizationTips.Runtime;
 
 namespace OptimizationTips.Tests;
@@ -7,32 +6,26 @@ namespace OptimizationTips.Tests;
 public static class LessonFiles
 {
     public static readonly string Root = FindLessonsRoot();
+    public static readonly LessonChecks Checks = new(Root);
 
-    public static IReadOnlyList<string> IndexedIds()
+    public static TheoryData<string> All()
     {
-        var json = File.ReadAllText(Path.Combine(Root, "index.json"));
-        return JsonSerializer.Deserialize<List<string>>(json, LessonJson.Options)!;
+        var data = new TheoryData<string>();
+        foreach (var id in Checks.FolderIds()) data.Add(id);
+        return data;
     }
-
-    public static IEnumerable<string> FolderIds() =>
-        Directory.GetDirectories(Root).Select(d => Path.GetFileName(d)!).Order();
-
-    public static LessonManifest Manifest(string id)
-    {
-        var json = File.ReadAllText(Path.Combine(Root, id, "lesson.json"));
-        return JsonSerializer.Deserialize<LessonManifest>(json, LessonJson.Options)!;
-    }
-
-    public static string Read(string id, params string[] parts) =>
-        File.ReadAllText(Path.Combine([Root, id, .. parts]));
 
     public static TheoryData<string> WithLanguage(string language)
     {
         // Every lesson folder, listed in index.json or not (LessonStructureTests checks the index).
         var data = new TheoryData<string>();
-        foreach (var id in FolderIds())
-            if (Manifest(id).Variants.ContainsKey(language))
-                data.Add(id);
+        foreach (var id in Checks.FolderIds())
+        {
+            LessonManifest manifest;
+            try { manifest = Checks.Manifest(id); }
+            catch { continue; } // reported by the structure test
+            if (manifest.Variants.ContainsKey(language)) data.Add(id);
+        }
         return data;
     }
 

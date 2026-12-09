@@ -3,7 +3,9 @@
   "title": "Every dashboard tile re-scans a list of fat objects",
   "summary": "324 tiles means 324 passes over objects scattered across the heap, adding decimals. Copy the few fields the tiles need into flat columns, or add every order once into a small table of daily totals, and each tile becomes a few lookups.",
   "category": "Memory layout",
-  "difficulty": "Advanced",
+  "kind": "lesson",
+  "introduces": ["pre-aggregation"],
+  "uses": ["data-oriented-layout", "group-once"],
   "variants": {
     "csharp": {
       "sizes": [50000, 100000, 200000],

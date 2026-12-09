@@ -3,7 +3,9 @@
   "title": "Parsing log lines with a new Regex every time",
   "summary": "Constructing a Regex per line and parsing every timestamp burns time on lines you'll throw away. Reuse, reject early, and compare text instead of parsing it.",
   "category": "Strings",
-  "difficulty": "Intermediate",
+  "kind": "lesson",
+  "introduces": ["early-rejection", "reuse-expensive-setup"],
+  "uses": ["allocation-pressure"],
   "variants": {
     "csharp": {
       "sizes": [3000, 12000, 40000],

@@ -1,0 +1,49 @@
+{
+  "id": "design-immutable-workflow",
+  "title": "Every claim event copies the whole workflow state",
+  "summary": "A pure, immutable claims workflow builds a new state for every event: a copied dictionary of every claim, and arrays rebuilt with Append(...).ToArray(). Persistent collections share structure between versions; a private mutable builder frozen at the boundary does no copying at all.",
+  "category": "Service design",
+  "kind": "design",
+  "introduces": ["copy-on-write"],
+  "uses": ["allocation-pressure"],
+  "variants": {
+    "csharp": {
+      "sizes": [300, 600, 1200],
+      "defaultSize": 600,
+      "sizeLabel": "claims (about 57 events each)",
+      "files": ["Model.cs", "Workflow.cs"],
+      "levels": [
+        {
+          "title": "Immutable records, copied arrays, a new state per event",
+          "file": "level1",
+          "complexity": "O(e·(c + h)), c claims copied per event",
+          "diagram": [
+            { "name": "WorkflowState", "kind": "record", "members": ["IReadOnlyDictionary<int, Claim> Claims"], "note": "copied for every event" },
+            { "name": "Claim", "kind": "record", "members": ["LineItem[] Items", "AuditEntry[] History", "Payment[] Payments", "ClaimStatus Status"], "note": "arrays rebuilt with Append().ToArray()" },
+            { "name": "Workflow", "kind": "static", "members": ["WorkflowState Apply(WorkflowState, ClaimEvent)", "Claim Apply(Claim, ClaimEvent)"], "note": "pure functions, folded with Aggregate" }
+          ]
+        },
+        {
+          "title": "Persistent collections that share structure",
+          "file": "level2",
+          "complexity": "O(e·log(c + h)), a few tree nodes per change",
+          "diagram": [
+            { "name": "WorkflowState", "kind": "record", "members": ["ImmutableDictionary<int, Claim> Claims"], "note": "SetItem copies one path" },
+            { "name": "Claim", "kind": "record", "members": ["ImmutableList<LineItem> Items", "ImmutableList<AuditEntry> History", "ImmutableList<Payment> Payments"], "note": "balanced trees" },
+            { "name": "Workflow", "kind": "static", "members": ["WorkflowState Apply(WorkflowState, ClaimEvent)", "Claim Apply(Claim, ClaimEvent)"] }
+          ]
+        },
+        {
+          "title": "A private mutable builder, frozen at the boundary",
+          "file": "level3",
+          "complexity": "O(e + total size), one copy per claim at the end",
+          "diagram": [
+            { "name": "ClaimBuilder", "kind": "class", "members": ["List<LineItem> Items", "List<AuditEntry> History", "List<Payment> Payments", "Claim Freeze()"], "note": "mutable, never handed out" },
+            { "name": "Claim", "kind": "record", "members": ["LineItem[] Items", "AuditEntry[] History", "Payment[] Payments"], "note": "level 1's public model, unchanged" },
+            { "name": "Workflow", "kind": "static", "members": ["Dictionary<int, ClaimBuilder> claims", "IReadOnlyList<Claim> Run(ClaimEvent[])"] }
+          ]
+        }
+      ]
+    }
+  }
+}

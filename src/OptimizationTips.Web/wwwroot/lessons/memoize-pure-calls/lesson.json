@@ -1,0 +1,21 @@
+{
+  "id": "memoize-pure-calls",
+  "title": "Asking the rate engine the same question for every cart line",
+  "summary": "Every cart line calls an expensive shipping-rate calculation, though only a few hundred different questions are ever asked. Remember each answer in a dictionary, then in a small table indexed by a packed integer key.",
+  "category": "Caching",
+  "kind": "lesson",
+  "introduces": [],
+  "uses": ["memoization", "packed-keys"],
+  "variants": {
+    "csharp": {
+      "sizes": [20000, 50000, 200000],
+      "defaultSize": 50000,
+      "sizeLabel": "cart lines",
+      "levels": [
+        { "title": "Call the rate engine for every line", "file": "level1", "complexity": "n engine calls" },
+        { "title": "Memoize in a Dictionary keyed by a formatted string", "file": "level2", "complexity": "≤ 672 engine calls, a string per line" },
+        { "title": "A table indexed by a packed (zone, bracket, service) key", "file": "level3", "complexity": "≤ 672 engine calls, an array read per line" }
+      ]
+    }
+  }
+}

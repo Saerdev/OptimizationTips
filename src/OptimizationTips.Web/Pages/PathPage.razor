@@ -1,0 +1,128 @@
+@page "/path/{Id}"
+@using OptimizationTips.Runtime
+@using OptimizationTips.Web.Services
+@implements IDisposable
+@inject LessonService Lessons
+@inject ProgressService Progress
+
+<PageTitle>@(path?.Title ?? "Track") · Hot Path</PageTitle>
+
+@if (map is null)
+{
+    <div class="page narrow"><p class="muted">Loading…</p></div>
+}
+else if (path is null)
+{
+    <div class="page narrow">
+        <h1>Not found</h1>
+        <p>There's no stage or track called “@Id”. <a href="">Back to the curriculum</a>.</p>
+    </div>
+}
+else
+{
+    var isStage = map.IsStage(path);
+    var sequence = map.Sequence(path);
+    var number = 0;
+    <div class="page path-page track-@path.Accent">
+        <nav class="crumbs"><a href="">Curriculum</a> <span aria-hidden="true">/</span> @(isStage ? "Foundations" : "Tracks")</nav>
+        <header class="path-head">
+            <div>
+                <p class="eyebrow">@path.Tagline</p>
+                <h1>@path.Title</h1>
+                <p class="lede">@path.Description</p>
+                @if (sequence.FirstOrDefault(l => !Progress.IsComplete(l.Id)) is { } nextUp)
+                {
+                    <a class="btn btn-primary" href="@($"lessons/{nextUp.Id}?path={path.Id}")">
+                        @(Progress.CompletedCount(path.LessonIds) == 0 ? "Start" : "Continue"): @nextUp.Title
+                    </a>
+                }
+                else if (sequence.Count > 0)
+                {
+                    <p class="chip chip-done">✓ You've finished @path.Title</p>
+                }
+            </div>
+            <Meter Done="@Progress.CompletedCount(path.LessonIds)" Total="@path.LessonIds.Count()" Large="true" />
+        </header>
+
+        @if (!isStage)
+        {
+            <div class="builds-on">
+                <span class="context-label">Builds on</span>
+                @foreach (var stage in map.Stages)
+                {
+                    <a class="builds-on-stage" href="@($"path/{stage.Id}")">
+                        <strong>@stage.Title</strong>
+                        <Meter Done="@Progress.CompletedCount(stage.LessonIds)" Total="@stage.LessonIds.Count()" />
+                    </a>
+                }
+                <span class="muted">Recommended first, never required: jump in wherever you like.</span>
+            </div>
+        }
+
+        <div class="units">
+            @for (var u = 0; u < path.Units.Count; u++)
+            {
+                var unit = path.Units[u];
+                <div class="unit">
+                    <div class="unit-head">
+                        <span class="unit-num">Unit @(u + 1)</span>
+                        <h3>@unit.Title</h3>
+                        <p>@unit.Summary</p>
+                    </div>
+                    <div class="unit-lessons">
+                        @foreach (var lesson in unit.Lessons.Select(map.Lesson).OfType<LessonManifest>())
+                        {
+                            number++;
+                            var shared = map.Placements(lesson.Id).Select(p => p.Path).Where(p => p != path && !map.IsStage(p)).Distinct().ToList();
+                            <LessonRow Lesson="@lesson" PathId="@path.Id" Number="@number" SharedWith="@shared" />
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (isStage && map.Stages.ToList().IndexOf(path) is var i && i + 1 < map.Stages.Count)
+        {
+            <a class="next-lesson" href="@($"path/{map.Stages[i + 1].Id}")">
+                <span class="eyebrow">Next</span>
+                <strong>@map.Stages[i + 1].Title: @map.Stages[i + 1].Tagline</strong>
+                <span>@map.Stages[i + 1].Description</span>
+            </a>
+        }
+        else if (isStage)
+        {
+            <div class="choose-track">
+                <span class="eyebrow">After the foundations</span>
+                <strong>Choose your track</strong>
+                <div class="choose-track-list">
+                    @foreach (var track in map.Tracks)
+                    {
+                        <a class="track-mini track-@track.Accent" href="@($"path/{track.Id}")">
+                            <strong>@track.Title</strong>
+                            <span>@track.Tagline</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    CurriculumMap? map;
+    CurriculumPath? path;
+
+    protected override void OnInitialized() => Progress.Changed += OnChanged;
+    public void Dispose() => Progress.Changed -= OnChanged;
+    void OnChanged() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Progress.EnsureLoadedAsync();
+        map ??= await Lessons.GetMapAsync();
+        path = map.Path(Id);
+        if (path is not null && !map.IsStage(path)) await Progress.SetTrackAsync(path.Id);
+    }
+}
