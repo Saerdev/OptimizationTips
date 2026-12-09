@@ -9,4 +9,7 @@ public sealed class AppState
 
     /// <summary>Edited code keyed by "lessonId/language/level".</summary>
     public Dictionary<string, string> Edits { get; } = [];
+
+    /// <summary>Playground code keyed by language.</summary>
+    public Dictionary<string, string> Drafts { get; } = [];
 }

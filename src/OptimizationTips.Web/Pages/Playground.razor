@@ -3,6 +3,7 @@
 @using OptimizationTips.Web.Services
 @inject CodeRunner Runner
 @inject AppState State
+@inject RunGuard Guard
 
 <PageTitle>Playground · Hot Path</PageTitle>
 
@@ -93,8 +94,6 @@
         console.log(`Set.has:        ${hits} hits in ${(performance.now() - start).toFixed(1)} ms`);
         """;
 
-    static readonly Dictionary<string, string> Drafts = [];
-
     CodeEditor? editor;
     string language = Languages.CSharp;
     string source = CSharpExample;
@@ -104,25 +103,26 @@
 
     static string Example(string lang) => lang == Languages.CSharp ? CSharpExample : JavaScriptExample;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        await Guard.EnsureLoadedAsync(); // restores code saved by a run that never finished
         language = State.PreferredLanguage;
-        source = Drafts.GetValueOrDefault(language) ?? Example(language);
+        source = State.Drafts.GetValueOrDefault(language) ?? Example(language);
     }
 
     async Task SwitchAsync(string lang)
     {
-        if (editor is not null) Drafts[language] = await editor.GetValueAsync();
+        if (editor is not null) State.Drafts[language] = await editor.GetValueAsync();
         language = lang;
         State.PreferredLanguage = lang;
-        source = Drafts.GetValueOrDefault(lang) ?? Example(lang);
+        source = State.Drafts.GetValueOrDefault(lang) ?? Example(lang);
         outcome = null;
         if (editor is not null) await editor.SetValueAsync(source, lang);
     }
 
     async Task ResetAsync()
     {
-        Drafts.Remove(language);
+        State.Drafts.Remove(language);
         source = Example(language);
         outcome = null;
         if (editor is not null)
@@ -142,12 +142,14 @@
         try
         {
             source = await editor.GetValueAsync();
-            Drafts[language] = source;
+            State.Drafts[language] = source;
+            await Guard.BeginAsync(language, "Playground", "playground");
             outcome = await Runner.RunProgramAsync(language, source, s => { status = s; StateHasChanged(); });
             await editor.SetErrorLinesAsync(outcome.ErrorLines.Select(e => e.Line));
         }
         finally
         {
+            await Guard.EndAsync();
             busy = false;
             status = null;
         }

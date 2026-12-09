@@ -33,7 +33,7 @@
         }
         else if (Lesson.Variants.GetValueOrDefault(Languages.CSharp) is { Levels.Count: > 0 } cs)
         {
-            <span class="complexity">@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity</span>
+            <span class="complexity" title="@cs.Levels[0].Complexity → @cs.Levels[^1].Complexity">@ShortComplexity(cs.Levels[0].Complexity) → @ShortComplexity(cs.Levels[^1].Complexity)</span>
         }
         @if (Lesson.FrameBudget is not null)
         {
@@ -50,4 +50,20 @@
 
     /// <summary>Other tracks this lesson is shared with.</summary>
     [Parameter] public IReadOnlyList<CurriculumPath> SharedWith { get; set; } = [];
+
+    /// <summary>
+    /// Just the Big-O part of a level's complexity note ("O(f·n·c): a virtual call per component" becomes
+    /// "O(f·n·c)"), so the row stays one line; the full note is in the tooltip and on the lesson page.
+    /// </summary>
+    static string ShortComplexity(string complexity)
+    {
+        if (!complexity.StartsWith("O(", StringComparison.Ordinal)) return complexity;
+        int depth = 0;
+        for (int i = 1; i < complexity.Length; i++)
+        {
+            if (complexity[i] == '(') depth++;
+            else if (complexity[i] == ')' && --depth == 0) return complexity[..(i + 1)];
+        }
+        return complexity;
+    }
 }

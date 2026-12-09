@@ -16,5 +16,6 @@ builder.Services.AddSingleton<CSharpRunner>();
 builder.Services.AddScoped<JsRunner>();
 builder.Services.AddScoped<CodeRunner>();
 builder.Services.AddScoped<ProgressService>();
+builder.Services.AddScoped<RunGuard>();
 
 await builder.Build().RunAsync();

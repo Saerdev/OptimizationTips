@@ -1,4 +1,7 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@using OptimizationTips.Web.Services
+@inject RunGuard Guard
 
 <header class="topbar">
     <a class="brand" href=""><img class="brand-mark" src="favicon.svg" alt="" /> Hot Path</a>
@@ -13,6 +16,19 @@
     </nav>
 </header>
 
+@if (Guard.Interrupted is { } run)
+{
+    <div class="crash-notice" role="alert">
+        <div>
+            <strong>Your last run didn't finish.</strong>
+            The C# run in <a href="@run.Href">@run.Title</a> was still going when the page was closed or stopped.
+            If the page had stopped responding, the code probably has an infinite loop, or n is too large for it.
+            Your code was saved and is back in the editor; nothing has been run again.
+        </div>
+        <button class="btn" @onclick="Guard.Dismiss">Dismiss</button>
+    </div>
+}
+
 <main>
     @Body
 </main>
@@ -20,3 +36,14 @@
 <footer class="footer">
     <span>Hot Path teaches performance from the basics to field-specific optimizations. All code runs in your browser; nothing you type is sent anywhere, and your progress is stored only in this browser.</span>
 </footer>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Guard.Changed += OnGuardChanged;
+        await Guard.EnsureLoadedAsync();
+    }
+
+    void OnGuardChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Guard.Changed -= OnGuardChanged;
+}

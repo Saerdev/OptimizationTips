@@ -1,11 +1,13 @@
 @page "/lessons/{Id}"
 @using OptimizationTips.Runtime
 @using OptimizationTips.Web.Services
+@using System.Globalization
 @implements IDisposable
 @inject LessonService Lessons
 @inject CodeRunner Runner
 @inject AppState State
 @inject ProgressService Progress
+@inject RunGuard Guard
 @inject NavigationManager Nav
 
 <PageTitle>@(manifest?.Title ?? "Lesson") · Hot Path</PageTitle>
@@ -366,12 +368,19 @@ else
                             <span class="spacer"></span>
                             <label class="size-picker">
                                 <span>n =</span>
-                                <select value="@size" disabled="@busy" @onchange="OnSizeChanged" aria-label="Input size">
+                                <select value="@(customSize ? "custom" : size.ToString(CultureInfo.InvariantCulture))" disabled="@busy" @onchange="OnSizeChanged" aria-label="Input size">
                                     @foreach (var s in variant.Sizes)
                                     {
                                         <option value="@s">@Format.Number(s) @(s == variant.DefaultSize ? "(default)" : "")</option>
                                     }
+                                    <option value="custom">Custom…</option>
                                 </select>
+                                @if (customSize)
+                                {
+                                    <input class="size-input" type="number" min="1" max="@MaxSize" step="1" value="@size" disabled="@busy"
+                                           @onchange="OnCustomSizeChanged" aria-label="Custom input size"
+                                           title="Any whole number from 1 to @Format.Number(MaxSize). Press Enter or click away to apply." />
+                                }
                                 <span class="muted size-label" title="@variant.SizeLabel">@variant.SizeLabel</span>
                             </label>
                             <button class="btn btn-ghost" disabled="@(busy || !IsEdited(step))" @onclick="ResetAsync" title="Restore this step's original code">Reset</button>
@@ -437,6 +446,7 @@ else
     Step? step;
     int designIndex;
     int size;
+    bool customSize; // n was typed in rather than picked from the lesson's presets
     string tab = "";
 
     IReadOnlyList<string> fileNames = [];
@@ -525,6 +535,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await Progress.EnsureLoadedAsync();
+        await Guard.EnsureLoadedAsync(); // restores code saved by a run that never finished
         if (manifest?.Id != Id)
         {
             manifest = await Lessons.GetAsync(Id);
@@ -539,6 +550,8 @@ else
             designIndex = 0;
             exerciseMessage = null;
             loadedKey = null;
+            size = 0;
+            customSize = false;
         }
 
         // Curriculum context: the path in the URL, else the track the learner follows, else where it's taught.
@@ -557,12 +570,14 @@ else
         if (newLanguage != language)
         {
             language = newLanguage;
+            size = 0;
+            customSize = false;
             benchRows = [];
         }
         variant = manifest.Variants[language];
         fileNames = LessonLayout.FileNames(variant, language);
         if (editorRefs.Length != fileNames.Count) editorRefs = new CodeEditor?[fileNames.Count];
-        if (size == 0 || !variant.Sizes.Contains(size)) size = variant.DefaultSize;
+        if (size <= 0) size = variant.DefaultSize;
 
         BuildSteps();
         var key = StepQuery ?? LevelQuery?.ToString() ?? "1";
@@ -608,7 +623,7 @@ else
         initial = fileNames.ToDictionary(f => f, f => State.Edits.GetValueOrDefault(EditKey(slot, f)) is { Length: > 0 } e ? e : pristine[f]);
 
         previousLevel = null;
-        if (step.Kind == StepKind.Level && !manifest!.IsExercise && StepIndex > 0)
+        if (step!.Kind == StepKind.Level && !manifest!.IsExercise && StepIndex > 0)
         {
             var before = steps[StepIndex - 1].Level!.File;
             previousLevel = (await Lessons.GetCodeFilesAsync(Id, variant!, language, before)).ToDictionary(f => f.Path, f => f.Text);
@@ -702,9 +717,30 @@ else
         if (e.Key == "Escape" && expanded) expanded = false;
     }
 
+    // A custom n can go up to 10x the largest preset: enough to explore growth rates without
+    // asking the browser for something that would run for minutes or exhaust memory.
+    int MaxSize => variant!.Sizes.Max() * 10;
+
     void OnSizeChanged(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out var s)) size = s;
+        var value = e.Value?.ToString();
+        if (value == "custom")
+        {
+            customSize = true; // keep the current n as the starting value
+            return;
+        }
+        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var s))
+        {
+            customSize = false;
+            size = s;
+        }
+    }
+
+    void OnCustomSizeChanged(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var requested)) return;
+        size = (int)Math.Clamp(Math.Round(requested), 1, MaxSize);
+        customSize = !variant!.Sizes.Contains(size);
     }
 
     async Task ResetAsync()
@@ -782,6 +818,7 @@ else
         var key = $"{SlotPrefix(slot)}/{size}";
         runs.Remove(key);
         SetStatus("Starting…");
+        await Guard.BeginAsync(language, manifest!.Title, Nav.ToBaseRelativePath(Nav.Uri));
         try
         {
             var outcome = await Runner.RunLessonAsync(language, await FilesForAsync(slot), harness, size, SetStatus);
@@ -791,6 +828,7 @@ else
         }
         finally
         {
+            await Guard.EndAsync();
             busy = false;
             status = null;
         }
@@ -839,6 +877,7 @@ else
         }
 
         benchRows = [.. plans.Select(p => new BenchRow(p.Label, p.Title, !p.Pristine && SlotEdited(p.Slot), null))];
+        await Guard.BeginAsync(language, manifest.Title, Nav.ToBaseRelativePath(Nav.Uri));
         try
         {
             if (step.Kind == StepKind.Change)
@@ -878,6 +917,7 @@ else
         }
         finally
         {
+            await Guard.EndAsync();
             benchRunning = null;
             busy = false;
             status = null;
